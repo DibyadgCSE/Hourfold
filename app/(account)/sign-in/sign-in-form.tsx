@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Field } from "@/components/field";
 import { emailProblem } from "@/lib/auth-messages";
+import { resendConfirmation } from "@/lib/email-links";
 import { supabase } from "@/lib/supabase";
 import { AccountPage, Notice } from "../account-page";
 import styles from "../account-page.module.css";
@@ -20,7 +21,7 @@ export function SignInForm() {
   const { form, busy, slow, error, errorAt, send } = useAccountForm();
   const address = email.trim();
   const unconfirmed = error?.code === "email_not_confirmed";
-  const resend = () => supabase().auth.resend({ type: "signup", email: address });
+  const resend = () => resendConfirmation(address);
 
   if (sent) {
     return (

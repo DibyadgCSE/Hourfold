@@ -194,3 +194,16 @@ test("setup keeps the answers when saving fails", async ({ page }) => {
   await expect(page).toHaveURL(/\/today$/);
   expect((await savedFor(id)).profile).toMatchObject({ day_start: 375 });
 });
+
+test("the link in an email opens the address it was asked for at", async ({ page }) => {
+  // The local Site URL is localhost, so this address only comes from the request.
+  const site = "http://127.0.0.1:3000";
+  const { email } = await createPerson();
+  await page.goto(`${site}/forgot-password`);
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: /send/i }).click();
+  await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
+  expect(await linkFor(email, /Choose a new Hourfold password/)).toContain(
+    `${site}/reset-password?token_hash=`,
+  );
+});

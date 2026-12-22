@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Field } from "@/components/field";
 import { emailProblem, MIN_PASSWORD, newPasswordProblem } from "@/lib/auth-messages";
+import { emailLink, resendConfirmation } from "@/lib/email-links";
 import { supabase } from "@/lib/supabase";
 import { AccountPage, Notice } from "../account-page";
 import styles from "../account-page.module.css";
@@ -16,7 +17,11 @@ import { useAccountForm } from "../use-account-form";
  * answer it gives otherwise the same way, so this screen never tells.
  */
 async function signUp(email: string, password: string) {
-  const { error } = await supabase().auth.signUp({ email, password });
+  const { error } = await supabase().auth.signUp({
+    email,
+    password,
+    options: { emailRedirectTo: emailLink("/confirm") },
+  });
   return { error: error?.code === "user_already_exists" ? null : error };
 }
 
@@ -32,7 +37,7 @@ export function SignUpForm() {
       <CheckEmail
         lead={`We sent a link to ${address}. Press it to confirm the address and start planning. It works for one hour.`}
         help="Look in your spam folder, or check that the address is right. If you already have an account, no new link is sent, so sign in instead."
-        resend={() => supabase().auth.resend({ type: "signup", email: address })}
+        resend={() => resendConfirmation(address)}
         onChangeEmail={() => setSent(false)}
       />
     );
