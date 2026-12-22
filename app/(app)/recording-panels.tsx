@@ -6,9 +6,9 @@ import { now } from "@/lib/clock";
 import type { RecordingRow } from "@/lib/day-rows";
 import { startOf, stopwatch, wallClock } from "@/lib/moments";
 import { toClock } from "@/lib/time";
-import { useAppData } from "./app-data";
 import { useDialogs } from "./dialogs";
 import styles from "./recording-panels.module.css";
+import { useLabel } from "./use-label";
 import { useRecording } from "./use-recording";
 
 /** "since 13:30", or "since Mon 21 Dec, 23:30" for an earlier day. */
@@ -34,7 +34,7 @@ function useSwitch() {
 
 /** The running timer on PC. */
 export function RecordingPanel({ isLarge = false }: { isLarge?: boolean }) {
-  const { allAreas } = useAppData();
+  const labelOf = useLabel();
   const { running, startedOn, isFromEarlierDay, stopRunning } = useRecording();
   const switchTo = useSwitch();
 
@@ -53,9 +53,8 @@ export function RecordingPanel({ isLarge = false }: { isLarge?: boolean }) {
     );
   }
   const { recording, block } = running;
-  const area = allAreas.find(({ id }) => id === block.area_id)?.name;
   const about = [
-    area,
+    labelOf(block),
     isFromEarlierDay
       ? sinceWords(recording)
       : block.plan_end !== null &&

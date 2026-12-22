@@ -11,16 +11,14 @@ import {
 } from "react";
 import { useNow } from "@/components/use-now";
 import { useToast } from "@/components/toast";
-import { compareWithServer, now } from "@/lib/clock";
-import { addDays, dayOf, minuteOf, startOfWeek, type Day } from "@/lib/dates";
+import { now } from "@/lib/clock";
+import { dayOf, minuteOf, startOfWeek, type Day } from "@/lib/dates";
 import {
   mergeRows,
   noRows,
   runningIn,
   undoOf,
   withChanges,
-  type BlankRow,
-  type BlockRow,
   type Changes,
   type RecordingRow,
   type Rows,
@@ -28,22 +26,34 @@ import {
 } from "@/lib/day-rows";
 import { entriesOn, type DayNow } from "@/lib/day-view";
 import { holdStop, readHeldStop, useHeldStop } from "@/lib/held-stop";
+import {
+  fetchChangedSince,
+  fetchProjectBlocks,
+  fetchProjects,
+  fetchRunning,
+  fetchServerTime,
+  fetchWeek,
+} from "@/lib/load-rows";
 import { loadPersonData } from "@/lib/person-data";
+import { projectsFrom } from "@/lib/projects";
 import { supabase } from "@/lib/supabase";
 import { toClock } from "@/lib/time";
 import { useAppData } from "./app-data";
 import { neverArrived, NOT_CONNECTED, SAVE_FAILED } from "./use-save";
 
-const BLOCK =
-  "id, day, name, area_id, plan_start, plan_end, skipped, updated_at, deleted_at";
-const RECORDING =
-  "id, block_id, started_at, ended_at, time_zone, updated_at, deleted_at";
-const BLANK = "id, day, from_minute, to_minute, updated_at, deleted_at";
-
-/** The most rows Supabase sends at once. */
-const PAGE = 1000;
 /** A change can take a moment to become visible to others. */
 const OVERLAP = 10_000;
+
+/** The tables where a change on another device matters here. */
+const SYNCED = [
+  "projects",
+  "tasks",
+  "blocks",
+  "recordings",
+  "blank_times",
+  "areas",
+  "profiles",
+];
 
 /** Codes from save_day in the database. */
 const CHANGED_SINCE = "HF001";
@@ -52,7 +62,7 @@ const OTHER_TIMER_RUNS = "23505";
 
 const refusals: Record<string, string> = {
   [CHANGED_SINCE]: "This has changed since, so it was left as it is.",
-  [DELETED]: "This block was deleted on another device.",
+  [DELETED]: "This was deleted on another device.",
   [OTHER_TIMER_RUNS]: "Something else is recording now.",
 };
 
@@ -65,11 +75,16 @@ type Save = {
   undone: string;
 };
 
+type Loaded = "loaded" | "failed" | undefined;
+
 type DayStore = {
   rows: Rows;
-  weeks: Partial<Record<Day, "loaded" | "failed">>;
+  weeks: Partial<Record<Day, Loaded>>;
   ensureWeek: (week: Day) => void;
   retryWeek: (week: Day) => void;
+  /** Everything that was ever planned or recorded on a project. */
+  history: Loaded;
+  ensureHistory: () => void;
   /** Shows the change at once, and takes it back with a message if it fails. */
   save: (save: Save) => Promise<boolean>;
   /** For forms, which stay open until it is saved. Resolves to what went wrong. */
@@ -123,6 +138,24 @@ export function useDay(day: Day) {
   };
 }
 
+/** Every project with its tasks and time. Loads what is not here yet. */
+export function useProjects() {
+  const { rows, history, ensureHistory } = useDayStore();
+  const { profile } = useAppData();
+  const dayNow = useDayNow();
+  useEffect(() => ensureHistory(), [ensureHistory]);
+  const projects = useMemo(
+    () => projectsFrom(rows, dayNow, profile.week_starts_on),
+    [rows, dayNow, profile.week_starts_on],
+  );
+  return {
+    status: history ?? ("loading" as const),
+    projects,
+    dayNow,
+    retry: ensureHistory,
+  };
+}
+
 /** What is recording now, on any day. */
 export function useRunning() {
   const { rows } = useDayStore();
@@ -133,89 +166,12 @@ export function useRunning() {
   }, [rows]);
 }
 
-type BlockWithRecordings = BlockRow & { recordings: RecordingRow[] };
-
-const splitBlocks = (found: BlockWithRecordings[]): Partial<SavedRows> => ({
-  blocks: found,
-  recordings: found.flatMap(({ recordings }) => recordings),
-});
-
-async function fetchWeek(week: Day): Promise<Partial<SavedRows>> {
-  const lastDay = addDays(week, 6);
-  const [blocks, blanks] = await Promise.all([
-    supabase()
-      .from("blocks")
-      .select(`${BLOCK}, recordings(${RECORDING})`)
-      .is("deleted_at", null)
-      // Recordings from the evening before can go on after midnight.
-      .gte("day", addDays(week, -1))
-      .lte("day", lastDay)
-      .overrideTypes<BlockWithRecordings[], { merge: false }>()
-      .throwOnError(),
-    supabase()
-      .from("blank_times")
-      .select(BLANK)
-      .is("deleted_at", null)
-      .gte("day", week)
-      .lte("day", lastDay)
-      .overrideTypes<BlankRow[], { merge: false }>()
-      .throwOnError(),
-  ]);
-  return { ...splitBlocks(blocks.data), blank_times: blanks.data };
-}
-
-/** The timer can belong to any day, so it is not part of a week. */
-async function fetchRunning(): Promise<Partial<SavedRows>> {
-  const { data } = await supabase()
-    .from("blocks")
-    .select(`${BLOCK}, recordings!inner(${RECORDING})`)
-    .is("deleted_at", null)
-    .is("recordings.ended_at", null)
-    .is("recordings.deleted_at", null)
-    .overrideTypes<BlockWithRecordings[], { merge: false }>()
-    .throwOnError();
-  return splitBlocks(data);
-}
-
-async function fetchServerTime() {
-  const asked = Date.now();
-  const { data } = await supabase().rpc("server_time").throwOnError();
-  compareWithServer(data, asked, Date.now());
-  return Date.parse(data);
-}
-
-/** Every row that changed after this moment, deleted ones too. */
-async function fetchChangedSince(moment: number): Promise<SavedRows> {
-  async function all<Row extends { updated_at: string }>(table: string, columns: string) {
-    const rows: Row[] = [];
-    let since = new Date(moment).toISOString();
-    for (;;) {
-      const { data } = await supabase()
-        .from(table)
-        .select(columns)
-        .gte("updated_at", since)
-        .order("updated_at")
-        .limit(PAGE)
-        .overrideTypes<Row[], { merge: false }>()
-        .throwOnError();
-      rows.push(...data);
-      const last = data.at(-1)?.updated_at;
-      if (data.length < PAGE || !last || last === since) return rows;
-      since = last;
-    }
-  }
-  const [blocks, recordings, blank_times] = await Promise.all([
-    all<BlockRow>("blocks", BLOCK),
-    all<RecordingRow>("recordings", RECORDING),
-    all<BlankRow>("blank_times", BLANK),
-  ]);
-  return { blocks, recordings, blank_times };
-}
-
 async function send(
   changes: Changes,
 ): Promise<{ saved: SavedRows; problem: null } | { saved: null; problem: Problem }> {
   const { data, error, status } = await supabase().rpc("save_day", {
+    changed_projects: changes.projects ?? [],
+    changed_tasks: changes.tasks ?? [],
     changed_blocks: changes.blocks ?? [],
     changed_recordings: changes.recordings ?? [],
     changed_blank_times: changes.blank_times ?? [],
@@ -245,6 +201,7 @@ export function DayStoreProvider({ children }: { children: React.ReactNode }) {
   /** Changes that are on the screen but not saved yet. */
   const [pending, setPending] = useState<{ id: number; changes: Changes }[]>([]);
   const [weeks, setWeeks] = useState<DayStore["weeks"]>({});
+  const [history, setHistory] = useState<Loaded>();
   const held = useHeldStop();
 
   const merge = useCallback((saved: Partial<SavedRows>) => {
@@ -258,25 +215,38 @@ export function DayStoreProvider({ children }: { children: React.ReactNode }) {
   const changedSince = useRef(0);
   const asked = useRef(new Set<Day>());
 
+  /** What every page needs, before anything else counts as loaded. */
+  const open = useCallback(() => {
+    opening.current ??= Promise.all([
+      fetchServerTime(),
+      fetchRunning(),
+      fetchProjects(dayOf(new Date(now()))),
+    ]).then(
+      ([serverTime, running, projects]) => {
+        changedSince.current = serverTime - OVERLAP;
+        merge(running);
+        merge(projects);
+      },
+      (error) => {
+        opening.current = null;
+        throw error;
+      },
+    );
+    return opening.current;
+  }, [merge]);
+
   const loadWeek = useCallback(
     async (week: Day) => {
       try {
-        opening.current ??= Promise.all([fetchServerTime(), fetchRunning()]).then(
-          ([serverTime, running]) => {
-            changedSince.current = serverTime - OVERLAP;
-            merge(running);
-          },
-        );
-        const [found] = await Promise.all([fetchWeek(week), opening.current]);
+        const [found] = await Promise.all([fetchWeek(week), open()]);
         merge(found);
         setWeeks((current) => ({ ...current, [week]: "loaded" }));
       } catch {
-        if (!changedSince.current) opening.current = null;
         asked.current.delete(week);
         setWeeks((current) => ({ ...current, [week]: "failed" }));
       }
     },
-    [merge],
+    [merge, open],
   );
 
   const ensureWeek = useCallback(
@@ -295,6 +265,23 @@ export function DayStoreProvider({ children }: { children: React.ReactNode }) {
     },
     [ensureWeek],
   );
+
+  const askedHistory = useRef(false);
+  const ensureHistory = useCallback(() => {
+    if (askedHistory.current) return;
+    askedHistory.current = true;
+    setHistory(undefined);
+    Promise.all([fetchProjectBlocks(), open()]).then(
+      ([found]) => {
+        merge(found);
+        setHistory("loaded");
+      },
+      () => {
+        askedHistory.current = false;
+        setHistory("failed");
+      },
+    );
+  }, [merge, open]);
 
   // The timer shows on every page, so this week is always needed.
   useEffect(() => ensureWeek(weekOf(dayOf(new Date(now())))), [ensureWeek]);
@@ -361,7 +348,7 @@ export function DayStoreProvider({ children }: { children: React.ReactNode }) {
       refreshSoon();
     };
     const channel = supabase().channel(`rows of ${userId}`);
-    for (const table of ["blocks", "recordings", "blank_times", "areas", "profiles"]) {
+    for (const table of SYNCED) {
       channel.on(
         "postgres_changes",
         { event: "*", schema: "public", table, filter: `user_id=eq.${userId}` },
@@ -463,8 +450,16 @@ export function DayStoreProvider({ children }: { children: React.ReactNode }) {
   }, [savedRows, held, pending, userId]);
 
   const value = useMemo(
-    () => ({ rows, weeks, ensureWeek, retryWeek, ...actions }),
-    [rows, weeks, ensureWeek, retryWeek, actions],
+    () => ({
+      rows,
+      weeks,
+      ensureWeek,
+      retryWeek,
+      history,
+      ensureHistory,
+      ...actions,
+    }),
+    [rows, weeks, ensureWeek, retryWeek, history, ensureHistory, actions],
   );
   return <DayStoreContext.Provider value={value}>{children}</DayStoreContext.Provider>;
 }

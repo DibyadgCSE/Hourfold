@@ -30,3 +30,36 @@
 .remove {
   height: var(--field-height);
 }
+.about {
+  /* Belongs to the title, so it sits closer to it. */
+  margin-top: -12px;
+}
+.pickTitle {
+  margin: 0;
+  padding-bottom: 6px;
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+  font-weight: 500;
+}
+.pick {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: var(--touch);
+  border-top: 1px solid var(--hairline);
+  text-align: left;
+}
+.pick b {
+  font-weight: 500;
+}
+.pick b,
+.pick span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pick:hover b {
+  color: var(--blue);
+}

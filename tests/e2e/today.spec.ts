@@ -268,7 +268,7 @@ test("changes on two devices do not overwrite each other", async ({ page, browse
   await expect(other.getByText("Thesis draft deleted")).toBeVisible();
   await page.getByRole("dialog").getByLabel("Name").fill("Too late");
   await page.getByRole("button", { name: "Save changes" }).click();
-  await expect(page.getByText("This block was deleted on another device.")).toBeVisible();
+  await expect(page.getByText("This was deleted on another device.")).toBeVisible();
   expect(await savedRecordings(person.id)).toEqual([]);
 });
 

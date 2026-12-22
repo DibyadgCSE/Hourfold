@@ -10,10 +10,11 @@ import { deviceTimeZone, momentsBetween } from "@/lib/moments";
 import { duration } from "@/lib/time";
 import { useDayStore } from "./day-store";
 import {
-  AreaField,
   END_FIRST,
   FormButtons,
   FormFailure,
+  LabelField,
+  noLabel,
   NOT_YET,
   readPlan,
   TimeRow,
@@ -43,7 +44,7 @@ export function GapDialog({
   }));
   const [times, setTimes] = useState(() => timesOf(time));
   const [name, setName] = useState("");
-  const [areaId, setAreaId] = useState("");
+  const [label, setLabel] = useState(noLabel);
   const { form, problems, failure, busy, calm, refuse, run } =
     useFormState<Problems>(onClose);
 
@@ -67,7 +68,7 @@ export function GapDialog({
               id: ids.block,
               day,
               name: typed,
-              area_id: areaId || null,
+              ...label,
               plan_start: null,
               plan_end: null,
             },
@@ -117,7 +118,7 @@ export function GapDialog({
           error={problems.name}
           onChange={({ target }) => setName(target.value)}
         />
-        <AreaField areaId={areaId} onChange={setAreaId} />
+        <LabelField label={label} onChange={setLabel} />
         <FormFailure>{failure}</FormFailure>
         <FormButtons busy={busy} label="Save">
           <button

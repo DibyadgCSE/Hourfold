@@ -1,11 +1,36 @@
 import type { Day } from "./dates";
 
 /** Rows as the database keeps them. */
+export type ProjectRow = {
+  id: string;
+  name: string;
+  deadline: Day | null;
+  finished_at: string | null;
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+};
+
+export type TaskRow = {
+  id: string;
+  project_id: string;
+  name: string;
+  due_on: Day | null;
+  done_at: string | null;
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+};
+
 export type BlockRow = {
   id: string;
   day: Day;
   name: string;
+  /** A project or an area, never both. */
+  project_id: string | null;
   area_id: string | null;
+  /** Only together with its project. */
+  task_id: string | null;
   /** Minutes after midnight, both or neither. */
   plan_start: number | null;
   plan_end: number | null;
@@ -35,9 +60,15 @@ export type BlankRow = {
   deleted_at: string | null;
 };
 
-type Tables = { blocks: BlockRow; recordings: RecordingRow; blank_times: BlankRow };
+type Tables = {
+  projects: ProjectRow;
+  tasks: TaskRow;
+  blocks: BlockRow;
+  recordings: RecordingRow;
+  blank_times: BlankRow;
+};
 type Table = keyof Tables;
-const TABLES: Table[] = ["blocks", "recordings", "blank_times"];
+const TABLES: Table[] = ["projects", "tasks", "blocks", "recordings", "blank_times"];
 
 export type Rows = { [T in Table]: Record<string, Tables[T]> };
 export type SavedRows = { [T in Table]: Tables[T][] };
@@ -48,6 +79,9 @@ type Change<Row> = { id: string; version?: string } & Partial<
 >;
 
 export type Changes = {
+  /** Deleting one also deletes its tasks, and takes it off its blocks. */
+  projects?: Change<ProjectRow>[];
+  tasks?: Change<TaskRow>[];
   blocks?: Change<BlockRow>[];
   recordings?: (Change<RecordingRow> & { only_running?: true })[];
   blank_times?: Change<BlankRow>[];
@@ -55,7 +89,29 @@ export type Changes = {
   stopRunningAt?: string;
 };
 
-export const noRows: Rows = { blocks: {}, recordings: {}, blank_times: {} };
+export const noRows: Rows = {
+  projects: {},
+  tasks: {},
+  blocks: {},
+  recordings: {},
+  blank_times: {},
+};
+
+/** What a new row has in the columns that a change leaves out. */
+const unset = { created_at: "", updated_at: "", deleted_at: null };
+const newRow: { [T in Table]: Partial<Tables[T]> } = {
+  projects: { deadline: null, finished_at: null, ...unset },
+  tasks: { due_on: null, done_at: null, ...unset },
+  blocks: { project_id: null, area_id: null, task_id: null, skipped: false, ...unset },
+  recordings: unset,
+  blank_times: unset,
+};
+
+/** What else the database changes when a project or task is deleted. */
+const CLEARED: { [T in Table]?: (keyof Tables[T])[] } = {
+  tasks: ["deleted_at"],
+  blocks: ["project_id", "task_id"],
+};
 
 /** Adds rows from the database. A row that is already newer here stays. */
 export function mergeRows(rows: Rows, saved: Partial<SavedRows>): Rows {
@@ -85,6 +141,8 @@ export const runningIn = (rows: Rows) =>
 /** What the rows will look like once these changes are saved. */
 export function withChanges(rows: Rows, changes: Changes): Rows {
   const next: Rows = {
+    projects: { ...rows.projects },
+    tasks: { ...rows.tasks },
     blocks: { ...rows.blocks },
     recordings: { ...rows.recordings },
     blank_times: { ...rows.blank_times },
@@ -95,12 +153,28 @@ export function withChanges(rows: Rows, changes: Changes): Rows {
       next.recordings[running.id] = { ...running, ended_at: changes.stopRunningAt };
     }
   }
-  const blank = { updated_at: "", deleted_at: null };
+  for (const { id, deleted_at } of changes.projects ?? []) {
+    if (!deleted_at) continue;
+    for (const task of Object.values(next.tasks)) {
+      if (task.project_id === id) next.tasks[task.id] = { ...task, deleted_at };
+    }
+    for (const block of Object.values(next.blocks)) {
+      if (block.project_id === id) {
+        next.blocks[block.id] = { ...block, project_id: null, task_id: null };
+      }
+    }
+  }
+  for (const { id, deleted_at } of changes.tasks ?? []) {
+    if (!deleted_at) continue;
+    for (const block of Object.values(next.blocks)) {
+      if (block.task_id === id) next.blocks[block.id] = { ...block, task_id: null };
+    }
+  }
   for (const table of TABLES) {
     for (const { id, ...change } of changes[table] ?? []) {
       delete (change as { version?: string }).version;
       delete (change as { only_running?: true }).only_running;
-      const row = next[table][id] ?? { id, skipped: false, ...blank };
+      const row = next[table][id] ?? { id, ...newRow[table] };
       Object.assign(next[table], { [id]: { ...row, ...change } });
     }
   }
@@ -118,6 +192,8 @@ export function undoOf(
   now: string,
 ): Changes {
   const back: Record<Table, (Record<string, unknown> & { id: string })[]> = {
+    projects: [],
+    tasks: [],
     blocks: [],
     recordings: [],
     blank_times: [],
@@ -127,9 +203,14 @@ export function undoOf(
       const change = changes[table]?.find(({ id }) => id === row.id);
       const old = before[table][row.id];
       const base = { id: row.id, version: row.updated_at };
-      if (!change) {
+      if (!change && table === "recordings") {
         // Stopped because something else started.
         back[table].push({ ...base, ended_at: null });
+      } else if (!change) {
+        // Without a copy from before, there is nothing to put back.
+        if (!old) continue;
+        const columns = CLEARED[table]!.map((column) => [column, old[column as "id"]]);
+        back[table].push({ ...base, ...Object.fromEntries(columns) });
       } else if (!old || (old.deleted_at && !row.deleted_at)) {
         back[table].push({ ...base, deleted_at: now });
       } else {
@@ -140,6 +221,15 @@ export function undoOf(
       }
     }
   }
+  // Deleting a project takes its tasks along.
+  back.tasks = back.tasks.filter(
+    ({ id }) =>
+      !back.projects.some(
+        (project) =>
+          project.deleted_at &&
+          saved.tasks.some((task) => task.id === id && task.project_id === project.id),
+      ),
+  );
   // Only one timer can run, so the new one goes before the old one is back.
   const resumes = (change: Record<string, unknown>) => change.ended_at === null;
   back.recordings.sort((a, b) => Number(resumes(a)) - Number(resumes(b)));

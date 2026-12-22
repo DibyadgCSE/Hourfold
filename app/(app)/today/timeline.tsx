@@ -8,6 +8,7 @@ import { duration, toClock } from "@/lib/time";
 import { useAppData } from "../app-data";
 import { useDayStore } from "../day-store";
 import { useDialogs } from "../dialogs";
+import { TASK_DRAG, TASK_LENGTH, usePlanTask } from "../use-plan-task";
 import { useRecording } from "../use-recording";
 import { PlanAnswers, TimelineBox } from "./timeline-box";
 import styles from "./today.module.css";
@@ -101,6 +102,33 @@ function useDragging(minuteAt: (clientY: number) => number, limits: Span) {
   return { drag, handlers, endedDrag };
 }
 
+/** Lets a task land on the day, and shows where it would. */
+function useTaskDrop(startAt: (clientY: number) => number, day: Day) {
+  const planTask = usePlanTask();
+  const [landing, setLanding] = useState<number | null>(null);
+  const isTask = (event: React.DragEvent) => event.dataTransfer.types.includes(TASK_DRAG);
+  const handlers = {
+    onDragOver(event: React.DragEvent) {
+      if (!isTask(event)) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "copy";
+      setLanding(startAt(event.clientY));
+    },
+    onDragLeave(event: React.DragEvent) {
+      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+        setLanding(null);
+      }
+    },
+    onDrop(event: React.DragEvent) {
+      if (!isTask(event)) return;
+      event.preventDefault();
+      setLanding(null);
+      planTask(event.dataTransfer.getData(TASK_DRAG), day, startAt(event.clientY));
+    },
+  };
+  return { landing, handlers };
+}
+
 export function Timeline({
   day,
   entries,
@@ -128,6 +156,10 @@ export function Timeline({
     limits.start +
     ((clientY - lane.current!.getBoundingClientRect().top) / HOUR_HEIGHT) * 60;
   const { drag, handlers, endedDrag } = useDragging(minuteAt, limits);
+  const drop = useTaskDrop(
+    (clientY) => snapStart(minuteAt(clientY), TASK_LENGTH, limits),
+    day,
+  );
 
   const height = y(limits.end);
   const showNow = now !== null && now >= limits.start && now <= limits.end;
@@ -163,7 +195,9 @@ export function Timeline({
       {/* A shortcut for the mouse. The Add button does the same for everyone. */}
       <div
         ref={lane}
+        data-lane
         className={`hf-lane ${styles.lane}`}
+        {...drop.handlers}
         onClick={(event) => {
           if (event.target === lane.current) addAt(minuteAt(event.clientY));
         }}
@@ -242,10 +276,27 @@ export function Timeline({
             <span className="hf-mono">{toClock(now)}</span>
           </div>
         )}
+        {drop.landing !== null && (
+          <div
+            className={`hf-block hf-planned ${styles.landing}`}
+            style={{
+              top: y(drop.landing) + 1,
+              height: (TASK_LENGTH * HOUR_HEIGHT) / 60 - 3,
+            }}
+          >
+            <div className="hf-block-text hf-mono">
+              {toClock(drop.landing)}–{toClock(drop.landing + TASK_LENGTH)}
+            </div>
+          </div>
+        )}
         {!entries.length && (
           <div
             className={styles.empty}
-            style={{ top: Math.max(20, Math.min(y(emptyFrom) + 24, height - 240)) }}
+            style={{
+              top: Math.max(20, Math.min(y(emptyFrom) + 24, height - 240)),
+              // Still there, because a browser loses a drop on what is removed.
+              visibility: drop.landing === null ? undefined : "hidden",
+            }}
           >
             {children}
           </div>

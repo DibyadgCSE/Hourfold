@@ -8,19 +8,21 @@ import { isDay, type Day } from "@/lib/dates";
 import type { BlockRow, Changes, RecordingRow } from "@/lib/day-rows";
 import { isUnanswered, type Entry } from "@/lib/day-view";
 import { deviceTimeZone, momentAt, momentsBetween, wallClock } from "@/lib/moments";
+import { taskOf } from "@/lib/projects";
 import { fromClock, toField } from "@/lib/time";
 import { useDay, useDayStore } from "./day-store";
 import {
-  AreaField,
   END_FIRST,
   FormButtons,
   FormFailure,
+  LabelField,
   NOT_YET,
   readPlan,
   readTimes,
   TimeRow,
   timesOf,
   useFormState,
+  type Label,
   type TimeProblem,
   type Times,
 } from "./form-fields";
@@ -108,10 +110,17 @@ function BlockForm({
   onClose: () => void;
 }) {
   const { block, plan, recordings, isRunning } = entry;
-  const { saveForm } = useDayStore();
+  const { rows, saveForm } = useDayStore();
   const { startBlock } = useRecording();
   const [name, setName] = useState(block.name);
-  const [areaId, setAreaId] = useState(block.area_id ?? "");
+  const [label, setLabel] = useState<Label>({
+    project_id: block.project_id,
+    area_id: block.area_id,
+  });
+  const task = taskOf(rows, block);
+  // The task belongs to its project, so it goes when another label is chosen.
+  const keepsTask = task !== null && label.project_id === task.project_id;
+  const [isDone, setIsDone] = useState(Boolean(task?.done_at));
   const [dayField, setDayField] = useState<string>(block.day);
   const [planTimes, setPlanTimes] = useState(plan && timesOf(plan));
   const [stretches, setStretches] = useState(() =>
@@ -140,7 +149,12 @@ function BlockForm({
     if (!typed) found.name = "Give it a name.";
     if (!isDay(dayField)) found.day = "Pick a day.";
     const day = dayField;
-    const values: Partial<BlockRow> = { name: typed, area_id: areaId || null, day };
+    const values: Partial<BlockRow> = {
+      name: typed,
+      ...label,
+      task_id: keepsTask ? block.task_id : null,
+      day,
+    };
 
     if (planTimes) {
       const read = readPlan(planTimes);
@@ -182,13 +196,18 @@ function BlockForm({
     const columns = Object.entries(values).filter(
       ([column, value]) => block[column as keyof BlockRow] !== value,
     );
-    if (!columns.length && !changed.length) return onClose();
+    const tasks =
+      keepsTask && isDone !== Boolean(task.done_at)
+        ? [{ id: task.id, done_at: isDone ? new Date(now()).toISOString() : null }]
+        : [];
+    if (!columns.length && !changed.length && !tasks.length) return onClose();
     return run("main", () =>
       saveForm({
         changes: {
           // Always there, so it is noticed when the block was deleted.
           blocks: [{ id: block.id, ...Object.fromEntries(columns) }],
           recordings: changed,
+          tasks,
         },
         saved: "Changes saved",
         undone: "Changed back",
@@ -228,7 +247,7 @@ function BlockForm({
           error={problems.name}
           onChange={({ target }) => setName(target.value)}
         />
-        <AreaField areaId={areaId} onChange={setAreaId} />
+        <LabelField label={label} onChange={setLabel} />
         <Field
           label="Day"
           type="date"
@@ -302,6 +321,16 @@ function BlockForm({
               </button>
             )}
           </div>
+        )}
+        {keepsTask && (
+          <label className="hf-check">
+            <input
+              type="checkbox"
+              checked={isDone}
+              onChange={({ target }) => setIsDone(target.checked)}
+            />
+            Mark the task as done
+          </label>
         )}
         {problems.form && (
           <p className={styles.problem} role="alert">

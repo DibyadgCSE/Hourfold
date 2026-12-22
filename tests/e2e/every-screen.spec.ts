@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { at, block, openAdd, openToday, sheet, timer, TODAY } from "./day";
-import { createPerson, planBlocks, signIn } from "./people";
+import { addProjects, createPerson, planBlocks, signIn } from "./people";
 
 async function checkScreen(page: Page, name: string) {
   await expect(page.locator("[aria-busy=true]")).toHaveCount(0);
@@ -97,6 +97,56 @@ test.describe("a day with recordings", () => {
     await page.goto("/projects");
     await expect(timer(page)).toBeVisible();
     await checkScreen(page, "the timer on another page");
+  });
+});
+
+test.describe("projects", () => {
+  test.use({ timezoneId: "Asia/Dhaka" });
+
+  test("and their forms", async ({ page }) => {
+    const person = await createPerson();
+    const long = "A very long name that has to be cut off somewhere ".repeat(3).trim();
+    const [thesis] = await addProjects(person.id, [
+      {
+        name: "Thesis",
+        deadline: TODAY,
+        tasks: [
+          { name: "Outline", due: "2026-01-05" },
+          { name: long },
+          { name: "Build" },
+          { name: "Sketch", done: true },
+        ],
+      },
+      { name: long, deadline: "2026-01-01" },
+      { name: "Update CV", finished: true },
+    ]);
+    await planBlocks(person.id, [
+      { day: TODAY, name: "Sketch", project: "Thesis", recorded: [[at("09:10"), at("10:30")]] },
+      { day: TODAY, name: "Build", project: "Thesis", task: "Build", recorded: [[at("14:00"), null]] },
+    ]);
+    await openToday(page, person);
+    await checkScreen(page, "a day with tasks to plan");
+    await openAdd(page);
+    await checkScreen(page, "add with tasks to pick");
+    await page.getByRole("button", { name: /^Outline/ }).click();
+    await checkScreen(page, "add a task to a day");
+    await page.goto("/projects");
+    await page.getByRole("button", { name: "Show 1 finished project" }).click();
+    await checkScreen(page, "the list of projects");
+    await page.getByRole("button", { name: "New project" }).click();
+    await page.getByRole("button", { name: "Create project" }).click();
+    await checkScreen(page, "new project with an error");
+    await page.goto(`/project?id=${thesis}`);
+    await page.getByRole("button", { name: "Show 1 done" }).click();
+    await checkScreen(page, "one project");
+    await page.getByRole("button", { name: "Add task" }).click();
+    await expect(page.getByText("Give the task a name.")).toBeVisible();
+    await checkScreen(page, "new task with an error");
+    await page.getByRole("button", { name: "Outline", exact: true }).click();
+    await checkScreen(page, "task details");
+    await page.goto("/project?id=nothing");
+    await expect(page.getByText("This project is not here")).toBeVisible();
+    await checkScreen(page, "a project that is not here");
   });
 });
 

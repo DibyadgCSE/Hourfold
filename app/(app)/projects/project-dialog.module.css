@@ -1,0 +1,9 @@
+.tasks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.more {
+  align-self: flex-start;
+  padding: 0;
+}
