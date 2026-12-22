@@ -59,6 +59,40 @@ edit one that has already run. When a change reaches `main`, the "Database"
 workflow applies it to the Supabase project in the repository secret
 `SUPABASE_DB_URL`.
 
+## Backups
+
+The free Supabase plan makes no backups. Every Sunday the "Backup" workflow
+copies all accounts and days, encrypts them, and keeps the file with its run for
+90 days. It needs two repository secrets:
+
+- `SUPABASE_DB_URL`, the same one as for the tables.
+- `BACKUP_PASSPHRASE`, a long passphrase. Keep a copy outside GitHub, because
+  GitHub never shows it again and no backup opens without it.
+
+GitHub runs it on a schedule only from the default branch, and it refuses to run
+while the repository is public. Run it once by hand after adding the secrets.
+
+To put a backup back, connect a new Supabase project, run the "Database"
+workflow to make its tables, then:
+
+```sh
+gpg --output backup.sql --decrypt hourfold-backup.sql.gpg
+psql "<address of the new project>" --single-transaction \
+  --set ON_ERROR_STOP=1 --file backup.sql
+```
+
+Delete `backup.sql` afterwards. It holds everyone's data in plain text.
+
+## Before launch
+
+1. Connect Supabase and enter the settings under Accounts.
+2. Add both secrets, then run "Database" and "Backup" once by hand.
+3. Put the site online with the two addresses in `.env.example`.
+4. Send email through an SMTP server, then sign up with a new address and reset
+   its password.
+5. Try a whole day on a real phone and a PC, with the timer running on both.
+6. Let search engines in: remove `robots` from `app/layout.tsx`, and its test.
+
 ## How it is built
 
 - Next.js as a static export: no server, only the files in `out/`. A page about
