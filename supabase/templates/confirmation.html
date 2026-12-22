@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+  <body style="margin:0;padding:32px 16px;background:#f7f4ee;color:#1f1b16;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;font-size:16px;line-height:24px">
+    <div style="max-width:440px;margin:0 auto;padding:28px 24px;background:#fdfbf7;border:1px solid #e3dccf;border-radius:12px">
+      <p style="margin:0 0 20px;font-weight:600;color:#2747a3">Hourfold</p>
+      <h1 style="margin:0 0 8px;font-size:22px;line-height:30px;font-weight:500">Confirm your email</h1>
+      <p style="margin:0 0 24px">Press the button to confirm this address and set up your first day.</p>
+      <p style="margin:0 0 24px">
+        <a href="{{ .SiteURL }}/confirm?token_hash={{ .TokenHash }}" style="display:inline-block;padding:12px 18px;border-radius:8px;background:#2747a3;color:#ffffff;font-weight:500;text-decoration:none">Confirm my email</a>
+      </p>
+      <p style="margin:0;font-size:14px;line-height:21px;color:#5e554a">The link works once, for one hour. If you did not sign up for Hourfold, you can ignore this email.</p>
+    </div>
+  </body>
+</html>

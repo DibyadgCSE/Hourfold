@@ -1,0 +1,25 @@
+.place {
+  position: fixed;
+  z-index: 20;
+  left: 0;
+  right: 0;
+  bottom: 24px;
+  display: flex;
+  justify-content: center;
+  padding: 0 16px;
+  pointer-events: none;
+}
+.place > div {
+  pointer-events: auto;
+  padding-block: 4px;
+  min-width: 0;
+}
+/* Even padding when there is no Undo button. */
+.place > div > span:last-child {
+  padding-right: 8px;
+}
+@media (max-width: 820px) {
+  .place {
+    bottom: calc(88px + env(safe-area-inset-bottom));
+  }
+}

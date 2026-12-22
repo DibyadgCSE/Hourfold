@@ -1,0 +1,91 @@
+import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { createClient } from "@supabase/supabase-js";
+import { expect, type Page } from "@playwright/test";
+
+// Ask the local copy of Supabase for its own addresses and keys.
+const local = JSON.parse(
+  execFileSync("npx", ["supabase", "status", "-o", "json"], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "ignore"],
+  }),
+) as { API_URL: string; MAILPIT_URL: string; SECRET_KEY: string };
+
+const admin = createClient(local.API_URL, local.SECRET_KEY, {
+  auth: { persistSession: false },
+});
+
+export const PASSWORD = "correct horse 7";
+
+export const newEmail = () => `person-${randomUUID()}@example.com`;
+
+/** A person who has confirmed their email, and finished setup unless told not to. */
+export async function createPerson({ setUp = true } = {}) {
+  const email = newEmail();
+  const { data, error } = await admin.auth.admin.createUser({
+    email,
+    password: PASSWORD,
+    email_confirm: true,
+  });
+  if (error) throw error;
+  const id = data.user.id;
+  if (setUp) {
+    await admin
+      .from("profiles")
+      .insert({ user_id: id, time_zone: "Asia/Dhaka" })
+      .throwOnError();
+    await admin
+      .from("areas")
+      .insert([
+        { user_id: id, name: "Study", position: 0 },
+        { user_id: id, name: "Health", position: 1 },
+      ])
+      .throwOnError();
+  }
+  return { id, email };
+}
+
+export async function savedFor(id: string) {
+  const [profile, areas] = await Promise.all([
+    admin.from("profiles").select().eq("user_id", id).maybeSingle().throwOnError(),
+    admin
+      .from("areas")
+      .select()
+      .eq("user_id", id)
+      .is("archived_at", null)
+      .order("position")
+      .throwOnError(),
+  ]);
+  return { profile: profile.data, areas: areas.data!.map((area) => area.name) };
+}
+
+export async function accountExists(id: string) {
+  const { data } = await admin.auth.admin.getUserById(id);
+  return data.user !== null;
+}
+
+export async function signIn(page: Page, email: string, password = PASSWORD) {
+  await page.goto("/sign-in");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+}
+
+/** The link in the newest email to this address. */
+export async function linkFor(email: string, subject: RegExp) {
+  let link = "";
+  await expect(async () => {
+    const found = await fetch(
+      `${local.MAILPIT_URL}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`,
+    ).then((response) => response.json());
+    const mail = found.messages.find((message: { Subject: string }) =>
+      subject.test(message.Subject),
+    );
+    expect(mail).toBeTruthy();
+    const { HTML } = await fetch(`${local.MAILPIT_URL}/api/v1/message/${mail.ID}`).then(
+      (response) => response.json(),
+    );
+    link = /href="([^"]+)"/.exec(HTML)![1].replaceAll("&amp;", "&");
+  }).toPass({ timeout: 10_000 });
+  return link;
+}

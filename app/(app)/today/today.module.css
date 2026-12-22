@@ -1,0 +1,9 @@
+/* On PC, Settings is in the menu. */
+.settings {
+  display: none;
+}
+@media (max-width: 820px) {
+  .settings {
+    display: inline-flex;
+  }
+}

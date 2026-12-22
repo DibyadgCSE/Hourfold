@@ -1,3 +1,4 @@
+import { Logo } from "@/components/logo";
 import styles from "./message-page.module.css";
 
 /** A whole page with the logo, one title and one short explanation. */
@@ -5,25 +6,20 @@ export function MessagePage({
   title,
   text,
   link,
+  children,
 }: {
   title: string;
   text: string;
   link?: { href: string; label: string };
+  children?: React.ReactNode;
 }) {
   return (
     <main className={styles.page}>
-      {/* An SVG needs no resizing, so next/image adds nothing here. */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        className={styles.logo}
-        src="/brand/logo.svg"
-        alt="Hourfold"
-        width={194}
-        height={40}
-      />
+      <Logo height={40} />
       <div className={styles.text}>
         <h1 className="page-title">{title}</h1>
-        <p className={styles.lead}>{text}</p>
+        <p className="hf-lead">{text}</p>
+        {children}
         {link && (
           <p>
             {/* A full page load, so a broken page always recovers. */}
