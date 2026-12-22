@@ -1,0 +1,38 @@
+name: Database
+
+on:
+  push:
+    branches: [main]
+    paths: ["supabase/migrations/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: database
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    timeout-minutes: 10
+    env:
+      # The "Session pooler" address, because GitHub has no IPv6.
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      DO_NOT_TRACK: 1
+    steps:
+      - name: Look for the database address
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "::error::Add the repository secret SUPABASE_DB_URL, then run this again."
+            exit 1
+          fi
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx supabase db push --remote="$SUPABASE_DB_URL" --yes
