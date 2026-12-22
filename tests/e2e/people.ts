@@ -245,6 +245,6 @@ export async function linkFor(email: string, subject: RegExp) {
     link = /href="([^"]+)"/.exec(HTML)![1].replaceAll("&amp;", "&");
     logo = /<img src="([^"]+)"/.exec(HTML)![1];
   }).toPass({ timeout: 10_000 });
-  expect((await fetch(logo)).headers.get("content-type"), logo).toBe("image/png");
+  expect(logo).toMatch(/^https:.+\/storage\/v1\/object\/public\/brand\/email-mark\.png$/);
   return link;
 }

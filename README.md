@@ -51,6 +51,8 @@ same settings, entered by hand:
 - Both email templates. A free project only accepts them once it sends email
   through its own SMTP server, set in the same place. Until then, add people by
   hand under Authentication, Users, already confirmed.
+- A public Storage bucket called `brand` with `supabase/templates/email-mark.png`
+  in it. The emails load their logo from there.
 
 ## Database
 
