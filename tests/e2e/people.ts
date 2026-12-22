@@ -227,9 +227,10 @@ export async function signIn(page: Page, email: string, password = PASSWORD) {
   await page.getByRole("button", { name: "Sign in" }).click();
 }
 
-/** The link in the newest email to this address. */
+/** The link in the newest email to this address, which has to show the logo too. */
 export async function linkFor(email: string, subject: RegExp) {
   let link = "";
+  let logo = "";
   await expect(async () => {
     const found = await fetch(
       `${local.MAILPIT_URL}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`,
@@ -242,6 +243,8 @@ export async function linkFor(email: string, subject: RegExp) {
       (response) => response.json(),
     );
     link = /href="([^"]+)"/.exec(HTML)![1].replaceAll("&amp;", "&");
+    logo = /<img src="([^"]+)"/.exec(HTML)![1];
   }).toPass({ timeout: 10_000 });
+  expect((await fetch(logo)).headers.get("content-type"), logo).toBe("image/png");
   return link;
 }
