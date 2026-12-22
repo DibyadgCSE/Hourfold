@@ -59,6 +59,46 @@ export async function savedFor(id: string) {
   return { profile: profile.data, areas: areas.data!.map((area) => area.name) };
 }
 
+type PlannedBlock = {
+  day: string;
+  name: string;
+  plan_start: number;
+  plan_end: number;
+  area?: string;
+};
+
+export async function planBlocks(userId: string, blocks: PlannedBlock[]) {
+  const { data: areas } = await admin
+    .from("areas")
+    .select("id, name")
+    .eq("user_id", userId)
+    .throwOnError();
+  await admin
+    .from("blocks")
+    .insert(
+      blocks.map(({ area, ...block }) => ({
+        ...block,
+        user_id: userId,
+        area_id: areas.find(({ name }) => name === area)?.id ?? null,
+      })),
+    )
+    .throwOnError();
+}
+
+/** The blocks that are not deleted, in time order. */
+export async function savedBlocks(userId: string) {
+  const { data } = await admin
+    .from("blocks")
+    .select("day, name, plan_start, plan_end, areas(name)")
+    .eq("user_id", userId)
+    .is("deleted_at", null)
+    .order("day")
+    .order("plan_start")
+    .overrideTypes<(PlannedBlock & { areas: { name: string } | null })[], { merge: false }>()
+    .throwOnError();
+  return data.map(({ areas, ...block }) => ({ ...block, area: areas?.name ?? null }));
+}
+
 export async function accountExists(id: string) {
   const { data } = await admin.auth.admin.getUserById(id);
   return data.user !== null;

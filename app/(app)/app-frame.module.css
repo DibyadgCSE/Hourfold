@@ -119,4 +119,12 @@
     color: var(--blue);
     font-weight: 600;
   }
+  .tabs .add {
+    flex: none;
+    width: 48px;
+    height: 48px;
+    margin: 0 16px;
+    padding: 0;
+    border-radius: var(--radius-lg);
+  }
 }

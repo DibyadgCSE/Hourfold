@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { createPerson, signIn } from "./people";
+import { createPerson, planBlocks, signIn } from "./people";
 
 async function checkScreen(page: Page, name: string) {
   await expect(page.locator("[aria-busy=true]")).toHaveCount(0);
@@ -46,6 +46,27 @@ test("screens after signing in", async ({ page }) => {
   }
   await page.getByRole("button", { name: "Add area" }).click();
   await checkScreen(page, "new area");
+});
+
+test("a planned day and its forms", async ({ page }) => {
+  const { id, email } = await createPerson();
+  const day = "2027-03-01";
+  const long = "A very long name that has to be cut off somewhere ".repeat(3);
+  await planBlocks(id, [
+    { day, name: "Thesis", plan_start: 540, plan_end: 660, area: "Study" },
+    { day, name: long, plan_start: 600, plan_end: 620, area: "Health" },
+    { day, name: "Call", plan_start: 700, plan_end: 705 },
+  ]);
+  await signIn(page, email);
+  await expect(page).toHaveURL(/\/today$/);
+  await page.goto(`/today?day=${day}`);
+  await expect(page.getByRole("button", { name: /^Thesis/ })).toBeVisible();
+  await checkScreen(page, "a planned day");
+  await page.getByRole("button", { name: /^Thesis/ }).click();
+  await page.getByRole("textbox", { name: "Name" }).fill("");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Give it a name.")).toBeVisible();
+  await checkScreen(page, "block details with an error");
 });
 
 test("the setup screen", async ({ page }) => {

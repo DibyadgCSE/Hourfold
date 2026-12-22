@@ -2,13 +2,16 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Icon, type IconName } from "@/components/icon";
 import { Logo } from "@/components/logo";
+import { dayOf, isDay } from "@/lib/dates";
 import { usePersonData } from "@/lib/person-data";
 import { choseToLeave, useSession } from "@/lib/session";
 import { AppDataProvider } from "./app-data";
 import styles from "./app-frame.module.css";
+import { AddBlockDialog, type NewBlock } from "./block-dialogs";
+import { BlocksProvider } from "./blocks";
 import { LoadFailed, Loading } from "./loading-states";
 import { OfflineNotice } from "./offline-notice";
 
@@ -27,6 +30,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
   const loaded = usePersonData(user?.id ?? null);
   const needsSetup = loaded.status === "loaded" && !loaded.data.profile;
 
+  const [adding, setAdding] = useState<NewBlock | null>(null);
   const wasSignedIn = useRef(false);
 
   useEffect(() => {
@@ -45,17 +49,28 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
 
   const current = (href: string) => (path === href ? "page" : undefined);
 
+  /** Adds to the day on the screen, or to today from any other page. */
+  function add() {
+    const shown = new URLSearchParams(location.search).get("day");
+    setAdding({ day: isDay(shown) ? shown : dayOf(new Date()) });
+  }
+
+  let ready = false;
   let content = <Loading />;
   if (session.status === "unreachable") content = <LoadFailed onRetry={session.retry} />;
   else if (loaded.status === "failed") content = <LoadFailed onRetry={loaded.retry} />;
   else if (user && loaded.status === "loaded" && loaded.data.profile) {
+    ready = true;
     content = (
       <AppDataProvider
         key={user.id}
         user={user}
         loaded={{ ...loaded.data, profile: loaded.data.profile }}
       >
-        {children}
+        <BlocksProvider>
+          {children}
+          {adding && <AddBlockDialog start={adding} onClose={() => setAdding(null)} />}
+        </BlocksProvider>
       </AppDataProvider>
     );
   }
@@ -93,6 +108,15 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
             {label}
           </Link>
         ))}
+        <button
+          type="button"
+          className={`hf-btn hf-btn-main ${styles.add}`}
+          aria-label="Add"
+          disabled={!ready}
+          onClick={add}
+        >
+          <Icon name="plus" size={22} />
+        </button>
       </nav>
     </div>
   );

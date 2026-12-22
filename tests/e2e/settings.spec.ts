@@ -35,6 +35,14 @@ test("a day that ends before it starts is refused", async ({ page }) => {
   await expect(page.getByLabel("Ends at")).toHaveValue("22:00");
 });
 
+test("a day can end at midnight", async ({ page }) => {
+  await page.getByLabel("Ends at").fill("00:00");
+  await page.getByLabel("Ends at").blur();
+  await expect(page.getByText("Settings saved")).toBeVisible();
+  await expect(page.getByLabel("Ends at")).toHaveValue("00:00");
+  expect((await savedFor(person.id)).profile).toMatchObject({ day_end: 1440 });
+});
+
 test("areas can be added, renamed, removed and brought back", async ({ page }) => {
   await page.getByRole("button", { name: "Add area" }).click();
   const dialog = page.getByRole("dialog", { name: "New area" });
@@ -116,7 +124,7 @@ test("signing out closes this device only", async ({ page, browser }) => {
 test("another tab says that you were signed out", async ({ page, context }) => {
   const tab = await context.newPage();
   await tab.goto("/today");
-  await expect(tab.getByText("Your account works.")).toBeVisible();
+  await expect(tab.getByText("Nothing planned yet").first()).toBeVisible();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
   await expect(tab.getByText("You were signed out.")).toBeVisible();

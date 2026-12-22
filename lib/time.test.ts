@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fromClock, toClock } from "./time";
+import { duration, fromClock, fromEndClock, toClock, toField } from "./time";
 
 describe("clock times", () => {
   it.each([
@@ -11,11 +11,26 @@ describe("clock times", () => {
     expect(fromClock(clock)).toBe(minutes);
   });
 
-  it("shows the end of the day as 24:00", () => {
+  it.each(["", "9:00", "24:00", "nine"])("refuses %j", (value) => {
+    expect(fromClock(value)).toBeNull();
+    expect(fromEndClock(value)).toBeNull();
+  });
+
+  it("reads 00:00 as midnight at the end of the day, when something ends", () => {
+    expect(fromClock("00:00")).toBe(0);
+    expect(fromEndClock("00:00")).toBe(1440);
+    expect(fromEndClock("22:00")).toBe(1320);
+    expect(toField(1440)).toBe("00:00");
     expect(toClock(1440)).toBe("24:00");
   });
 
-  it.each(["", "9:00", "24:00", "nine"])("refuses %j", (value) => {
-    expect(fromClock(value)).toBeNull();
+  it("writes durations", () => {
+    expect([35, 60, 105, 120, 0].map(duration)).toEqual([
+      "35m",
+      "1h",
+      "1h 45m",
+      "2h",
+      "0m",
+    ]);
   });
 });

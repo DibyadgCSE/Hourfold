@@ -31,7 +31,9 @@ test("sign up, confirm on another device, set up the day", async ({ page, browse
   await phone.getByLabel("and ends at").fill("23:00");
   await phone.getByRole("button", { name: "Plan my first day" }).click();
   await expect(phone).toHaveURL(/\/today$/);
-  await expect(phone.getByText("07:30–23:00")).toBeVisible();
+  const timeLeft = phone.getByRole("region", { name: "Time left today" });
+  await expect(timeLeft.getByText("07:30", { exact: true })).toBeVisible();
+  await expect(timeLeft.getByText("23:00", { exact: true })).toBeVisible();
 
   await phone.goto("/settings");
   await expect(phone.getByRole("button", { name: /^Rename/ })).toHaveCount(4);
