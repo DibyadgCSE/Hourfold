@@ -7,7 +7,7 @@ import { useSlow } from "@/components/use-slow";
 import { usePersonData } from "@/lib/person-data";
 import { signOut, useSession } from "@/lib/session";
 import { supabase } from "@/lib/supabase";
-import { fromClock } from "@/lib/time";
+import { fromClock, fromEndClock } from "@/lib/time";
 import { AccountPage, Notice } from "../account-page";
 import styles from "../account-page.module.css";
 import { SubmitButton } from "../form-parts";
@@ -87,7 +87,7 @@ function SetUpForm() {
 
   async function finish() {
     const dayStart = fromClock(start);
-    const dayEnd = fromClock(end);
+    const dayEnd = fromEndClock(end);
     setProblem("");
     if (dayStart === null || dayEnd === null || dayEnd <= dayStart) {
       setTimeError(

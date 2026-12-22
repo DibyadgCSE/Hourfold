@@ -5,7 +5,7 @@ import { Field } from "@/components/field";
 import { useToast } from "@/components/toast";
 import type { Profile } from "@/lib/person-data";
 import { supabase } from "@/lib/supabase";
-import { fromClock, toClock } from "@/lib/time";
+import { fromClock, fromEndClock, toField } from "@/lib/time";
 import { useAppData } from "../app-data";
 import { useSave } from "../use-save";
 import styles from "./settings.module.css";
@@ -56,12 +56,14 @@ export function DaySettings() {
         <TimeField
           label="Starts at"
           minutes={profile.day_start}
+          read={fromClock}
           allowed={(minutes) => minutes < profile.day_end}
           onChange={(day_start) => change({ day_start })}
         />
         <TimeField
           label="Ends at"
           minutes={profile.day_end}
+          read={fromEndClock}
           allowed={(minutes) => minutes > profile.day_start}
           onChange={(day_end) => change({ day_end })}
         />
@@ -92,11 +94,13 @@ export function DaySettings() {
 function TimeField({
   label,
   minutes,
+  read,
   allowed,
   onChange,
 }: {
   label: string;
   minutes: number;
+  read: (value: string) => number | null;
   allowed: (minutes: number) => boolean;
   onChange: (minutes: number) => void;
 }) {
@@ -108,12 +112,11 @@ function TimeField({
       label={label}
       type="time"
       className="hf-mono"
-      // A time field has no 24:00, so the end of the day shows as 23:59.
-      value={typed ?? toClock(Math.min(minutes, 1439))}
+      value={typed ?? toField(minutes)}
       onChange={(event) => setTyped(event.target.value)}
       onBlur={() => {
         if (typed === null) return;
-        const next = fromClock(typed);
+        const next = read(typed);
         setTyped(null);
         if (next === null || next === minutes) return;
         if (allowed(next)) onChange(next);

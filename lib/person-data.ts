@@ -12,11 +12,18 @@ export type Profile = {
   time_zone: string;
 };
 
-export type Area = { id: string; name: string; position: number };
+export type Area = {
+  id: string;
+  name: string;
+  position: number;
+  /** Set once the person removes the area. Older blocks keep its name. */
+  archived_at: string | null;
+};
 
 export type PersonData = {
   /** Null until the first-day setup is finished. */
   profile: Profile | null;
+  /** Removed areas too, because older blocks still name them. */
   areas: Area[];
 };
 
@@ -29,8 +36,7 @@ async function load(): Promise<PersonData> {
       .throwOnError(),
     supabase()
       .from("areas")
-      .select("id, name, position")
-      .is("archived_at", null)
+      .select("id, name, position, archived_at")
       .is("deleted_at", null)
       .order("position")
       .order("created_at")

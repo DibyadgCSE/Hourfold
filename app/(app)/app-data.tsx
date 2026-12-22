@@ -1,15 +1,18 @@
 "use client";
 
 import type { User } from "@supabase/supabase-js";
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useMemo, useState } from "react";
 import type { Area, PersonData, Profile } from "@/lib/person-data";
 
 type AppData = {
   user: User;
   profile: Profile;
   setProfile: React.Dispatch<React.SetStateAction<Profile>>;
+  /** The areas to choose from. */
   areas: Area[];
-  setAreas: React.Dispatch<React.SetStateAction<Area[]>>;
+  /** The same and the removed ones, for blocks that still name them. */
+  allAreas: Area[];
+  setAllAreas: React.Dispatch<React.SetStateAction<Area[]>>;
 };
 
 const AppDataContext = createContext<AppData | null>(null);
@@ -31,9 +34,15 @@ export function AppDataProvider({
   children: React.ReactNode;
 }) {
   const [profile, setProfile] = useState(loaded.profile);
-  const [areas, setAreas] = useState(loaded.areas);
+  const [allAreas, setAllAreas] = useState(loaded.areas);
+  const areas = useMemo(
+    () => allAreas.filter((area) => area.archived_at === null),
+    [allAreas],
+  );
   return (
-    <AppDataContext.Provider value={{ user, profile, setProfile, areas, setAreas }}>
+    <AppDataContext.Provider
+      value={{ user, profile, setProfile, areas, allAreas, setAllAreas }}
+    >
       {children}
     </AppDataContext.Provider>
   );

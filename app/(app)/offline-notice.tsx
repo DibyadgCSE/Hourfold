@@ -33,6 +33,7 @@ export function OfflineNotice() {
     <div
       className="hf-notice hf-notice-bad hf-notice-row"
       role="status"
+      data-offline-notice
       style={{ position: "sticky", top: 0, zIndex: 9 }}
     >
       <div>
