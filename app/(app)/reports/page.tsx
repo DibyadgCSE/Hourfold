@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
-import { ComingSoon } from "../coming-soon";
+import { Suspense } from "react";
+import { Loading } from "../loading-states";
+import { Reports } from "./reports";
 
 export const metadata: Metadata = { title: "Reports" };
 
 export default function ReportsPage() {
+  // The day or week is in the address, which is only known in the browser.
   return (
-    <>
-      <h1 className="page-title" tabIndex={-1}>Reports</h1>
-      <ComingSoon text="Your day and week reports come here in a later piece." />
-    </>
+    <Suspense fallback={<Loading />}>
+      <Reports />
+    </Suspense>
   );
 }

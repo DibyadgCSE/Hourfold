@@ -150,6 +150,29 @@ test.describe("projects", () => {
   });
 });
 
+test.describe("reports", () => {
+  test.use({ timezoneId: "Asia/Dhaka" });
+
+  test("on a day and a week", async ({ page }) => {
+    const person = await createPerson();
+    const day = TODAY;
+    const long = "Averylongnamewithoutspaces".repeat(4);
+    await addProjects(person.id, [{ name: long }]);
+    await planBlocks(person.id, [
+      { day, name: long, project: long, plan_start: 540, plan_end: 600, recorded: [[at("09:10"), at("10:30")]] },
+      { day, name: "Mail", plan_start: 660, plan_end: 720, area: "Study" },
+      { day, name: "Call", recorded: [[at("12:30"), at("13:00")]] },
+      { day, name: "Build", plan_start: 840, plan_end: 960, area: "Health", recorded: [[at("14:00"), null]] },
+    ]);
+    await openToday(page, person);
+    for (const path of ["/reports", "/reports?view=week"]) {
+      await page.goto(path);
+      await expect(page.getByText("Where your time went")).toBeVisible();
+      await checkScreen(page, path);
+    }
+  });
+});
+
 test("the setup screen", async ({ page }) => {
   const { email } = await createPerson({ setUp: false });
   await signIn(page, email);

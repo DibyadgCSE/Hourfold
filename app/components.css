@@ -581,6 +581,94 @@ button {
   background: var(--blue);
 }
 
+/* Compare with the plan: every colour stays inside its own box */
+.hf-compare {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr) 68px 92px;
+  gap: 16px;
+  align-items: center;
+  min-height: 44px;
+}
+.hf-compare b {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.hf-bar {
+  display: block;
+  position: relative;
+  height: 24px;
+}
+.hf-bar u {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 24px;
+  border: 1.5px dashed var(--dash);
+  border-radius: 6px;
+  padding: 2px;
+}
+.hf-bar u i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--blue-mid);
+}
+.hf-bar .hf-over-part {
+  position: absolute;
+  top: 0;
+  height: 24px;
+  border-radius: var(--radius-fill);
+}
+.hf-over-part {
+  background: var(--over-plan);
+}
+.hf-cols {
+  display: flex;
+}
+.hf-cols > button {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.hf-col {
+  position: relative;
+  display: block;
+  width: 32px;
+}
+.hf-col u {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: flex-end;
+  border: 1.5px dashed var(--dash);
+  border-radius: 6px;
+  padding: 2px;
+}
+.hf-col u i {
+  width: 100%;
+  border-radius: 3px;
+  background: var(--blue-mid);
+}
+.hf-col .hf-over-part {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-radius: var(--radius-fill);
+}
+.hf-day {
+  width: 100%;
+  margin-top: 3px;
+  border-top: 1px solid var(--axis);
+  padding-top: 6px;
+  text-align: center;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 500;
+}
+
 /* Dialog */
 .hf-dialog {
   border: 0;
@@ -682,6 +770,15 @@ button {
   .hf-stats > div {
     flex-basis: 40%;
   }
+  .hf-compare {
+    grid-template-columns: 1fr auto auto;
+    gap: 2px 8px;
+    padding: 6px 0;
+  }
+  .hf-compare .hf-bar {
+    grid-row: 2;
+    grid-column: 1 / 4;
+  }
   .hf-stat {
     font-size: 1.1875rem;
     line-height: 1.625rem;
@@ -730,7 +827,10 @@ button {
   .hf-unplanned,
   .hf-live,
   .hf-rec,
-  .hf-recbar {
+  .hf-recbar,
+  .hf-over-part,
+  .hf-bar i,
+  .hf-col i {
     border: 1px solid CanvasText;
   }
   .hf-on-blue .hf-btn {

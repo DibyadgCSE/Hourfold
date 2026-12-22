@@ -52,6 +52,9 @@ export const longDay = (day: Day) =>
 export const shortDay = (day: Day) =>
   `${format(day, { weekday: "short" })} ${format(day, { day: "numeric" })} ${format(day, { month: "short" }).slice(0, 3)}`;
 
+/** "22 Dec" */
+export const dayAndMonth = (day: Day) => shortDay(day).slice(4);
+
 /** "today", "tomorrow", or the short date. */
 export function dayWord(day: Day, today: Day) {
   if (day === today) return "today";
