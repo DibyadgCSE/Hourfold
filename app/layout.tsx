@@ -3,6 +3,7 @@ import "@fontsource-variable/instrument-sans/wght.css";
 import "@fontsource/ibm-plex-mono/400.css";
 import "@fontsource/ibm-plex-mono/500.css";
 import "./tokens.css";
+import "./components.css";
 import "./globals.css";
 
 export const metadata: Metadata = {

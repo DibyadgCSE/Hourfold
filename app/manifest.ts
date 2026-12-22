@@ -9,7 +9,7 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: "Hourfold",
     description:
       "A day planner that shows what you planned next to what really happened.",
-    start_url: "/",
+    start_url: "/today",
     display: "standalone",
     background_color: "#f7f4ee",
     theme_color: "#f7f4ee",

@@ -15,7 +15,9 @@ concurrency:
 jobs:
   app:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    env:
+      DO_NOT_TRACK: 1
     steps:
       - uses: actions/checkout@v6
         with:
@@ -27,7 +29,11 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
+      - run: npm run test:unit
+      # The site has to build before any Supabase project is connected to it.
       - run: npm run build
+      - run: npm run supabase > /dev/null
+      - run: npm run build:local
       - run: npx playwright install --with-deps chromium webkit
       - run: npm run test:e2e
       - uses: actions/upload-artifact@v6

@@ -1,0 +1,332 @@
+/* From the Hourfold design guide, one part for each component in use. Add the
+   next part from the guide when a screen needs it. */
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 0.9375rem/1.375rem var(--font-sans);
+}
+h1,
+h2,
+p {
+  margin: 0;
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+  border: 0;
+  background: none;
+  padding: 0;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s;
+}
+:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.hf-on-blue :focus-visible,
+.hf-toast :focus-visible {
+  outline-color: var(--field);
+}
+.hf-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.hf-small {
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  color: var(--ink-2);
+}
+.hf-over {
+  color: var(--brick);
+}
+.hf-strong {
+  font-weight: 500;
+}
+.hf-h2 {
+  font-size: 1rem;
+  line-height: 1.5rem;
+  font-weight: 600;
+}
+.hf-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hf-wrap {
+  flex-wrap: wrap;
+}
+.hf-end {
+  margin-left: auto;
+}
+
+/* Button */
+.hf-btn {
+  height: var(--control);
+  border-radius: var(--radius-md);
+  padding: 0 14px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  border: 1px solid var(--line-button);
+  background: var(--card);
+}
+.hf-btn:hover {
+  background: var(--raised);
+}
+.hf-btn-main {
+  border: 0;
+  background: var(--blue);
+  color: var(--field);
+}
+.hf-btn-main:hover {
+  background: var(--blue-deep);
+}
+.hf-btn-main[disabled] {
+  background: var(--raised);
+  color: var(--ink-2);
+  cursor: default;
+}
+.hf-btn-link {
+  border: 0;
+  background: none;
+  color: var(--blue);
+  padding: 0 4px;
+}
+.hf-btn-link:hover {
+  background: none;
+  color: var(--blue-deep);
+  text-decoration: underline;
+}
+.hf-link {
+  color: var(--blue);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 6px 2px;
+  min-height: 32px;
+}
+.hf-link:hover {
+  color: var(--blue-deep);
+}
+.hf-btn-icon {
+  width: var(--control);
+  padding: 0;
+  color: var(--ink-2);
+}
+.hf-btn-small {
+  height: var(--control-small);
+  font-size: 0.875rem;
+  padding: 0 12px;
+}
+.hf-btn-form {
+  height: var(--control-form);
+}
+.hf-btn[disabled]:not(.hf-btn-main) {
+  opacity: 0.45;
+  cursor: default;
+}
+.hf-on-blue .hf-btn {
+  border: 0;
+  color: var(--blue-deep);
+}
+.hf-on-blue .hf-btn:hover {
+  background: var(--field);
+}
+.hf-on-blue .hf-btn-ghost {
+  background: none;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  color: var(--field);
+}
+.hf-on-blue .hf-btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* Field */
+.hf-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+  font-weight: 500;
+}
+.hf-field input,
+.hf-field select {
+  width: 100%;
+  height: var(--field-height);
+  border: 1px solid var(--dash);
+  border-radius: var(--radius-md);
+  padding: 0 12px;
+  font-size: 1rem;
+  font-weight: 400;
+  background: var(--field);
+}
+.hf-field ::placeholder {
+  color: var(--ink-3);
+  opacity: 1;
+}
+.hf-field [aria-invalid="true"] {
+  border: 2px solid var(--brick);
+  padding: 0 11px;
+}
+.hf-field .hf-hint {
+  font-weight: 400;
+  line-height: 1.25rem;
+  color: var(--ink-2);
+}
+.hf-field .hf-error {
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.25rem;
+  color: var(--brick);
+}
+
+/* Chip */
+.hf-chip {
+  height: 42px;
+  padding: 0 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line-button);
+  background: var(--card);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.hf-chip[aria-pressed="true"] {
+  background: var(--blue-pale);
+  border-color: var(--blue);
+  color: var(--blue-deep);
+}
+
+/* Panel and rows */
+.hf-panel {
+  background: var(--card);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  padding: 20px 24px;
+}
+.hf-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 0;
+  border-top: 1px solid var(--hairline);
+}
+.hf-item > .hf-grow {
+  flex: 1;
+}
+
+/* Dialog */
+.hf-dialog {
+  border: 0;
+  border-radius: var(--radius-xl);
+  padding: 20px 24px 24px;
+  width: min(480px, 100%);
+  background: var(--card);
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.hf-dialog h2 {
+  font-size: 1.25rem;
+  line-height: 1.75rem;
+  font-weight: 500;
+  flex: 1;
+}
+
+/* Toast */
+.hf-toast {
+  background: var(--ink);
+  color: var(--on-dark);
+  border-radius: var(--radius-md);
+  padding: 0 8px 0 16px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.875rem;
+}
+.hf-toast button {
+  color: var(--link-on-dark);
+  font-weight: 500;
+  height: 40px;
+  padding: 0 8px;
+}
+
+/* Notice */
+.hf-notice {
+  border: 1px solid var(--hairline);
+  background: var(--raised);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  font-size: 0.875rem;
+  line-height: 1.3125rem;
+}
+.hf-notice-bad {
+  background: var(--alert-bg);
+  border-color: var(--alert-line);
+  color: var(--alert-ink);
+}
+.hf-notice-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: var(--radius-lg);
+}
+.hf-notice-row > div {
+  flex: 1;
+}
+.hf-notice b {
+  font-weight: 600;
+}
+.hf-notice .hf-btn {
+  color: var(--ink);
+}
+.hf-bone {
+  display: block;
+  border-radius: var(--radius-md);
+  background: var(--raised);
+}
+
+@media (max-width: 820px) {
+  .hf-btn,
+  .hf-btn-icon,
+  .hf-btn-small,
+  .hf-chip,
+  .hf-toast button {
+    height: var(--touch);
+  }
+  .hf-link {
+    min-height: var(--touch);
+  }
+  .hf-btn-icon {
+    width: var(--touch);
+  }
+  .hf-btn-form {
+    height: var(--control-form);
+  }
+  .hf-panel {
+    padding: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
