@@ -27,7 +27,7 @@ export type PersonData = {
   areas: Area[];
 };
 
-async function load(): Promise<PersonData> {
+export async function loadPersonData(): Promise<PersonData> {
   const [profile, areas] = await Promise.all([
     supabase()
       .from("profiles")
@@ -62,7 +62,7 @@ export function usePersonData(userId: string | null) {
   useEffect(() => {
     if (!userId) return;
     let current = true;
-    load().then(
+    loadPersonData().then(
       (data) => current && setState({ status: "loaded", data, userId }),
       () => current && setState({ status: "failed", userId }),
     );

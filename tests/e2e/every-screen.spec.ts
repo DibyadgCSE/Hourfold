@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { at, block, openAdd, openToday, sheet, timer, TODAY } from "./day";
 import { createPerson, planBlocks, signIn } from "./people";
 
 async function checkScreen(page: Page, name: string) {
@@ -67,6 +68,36 @@ test("a planned day and its forms", async ({ page }) => {
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Give it a name.")).toBeVisible();
   await checkScreen(page, "block details with an error");
+});
+
+test.describe("a day with recordings", () => {
+  test.use({ timezoneId: "Asia/Dhaka" });
+
+  test("and its forms", async ({ page }) => {
+    const person = await createPerson();
+    const day = TODAY;
+    await planBlocks(person.id, [
+      { day, name: "Read", plan_start: 540, plan_end: 600, recorded: [[at("09:10"), at("10:30")]] },
+      { day, name: "Mail", plan_start: 660, plan_end: 720, area: "Study" },
+      { day, name: "Call", recorded: [[at("12:30"), at("13:00")]] },
+      { day, name: "Build", plan_start: 840, plan_end: 960, recorded: [[at("14:00"), null]] },
+    ]);
+    await openToday(page, person);
+    await expect(timer(page)).toBeVisible();
+    await checkScreen(page, "a day with recordings");
+    await block(page, "Build").click();
+    await checkScreen(page, "details while recording");
+    await page.keyboard.press("Escape");
+    await openAdd(page);
+    await page.getByRole("button", { name: "Already did" }).click();
+    await checkScreen(page, "add time already spent");
+    await page.keyboard.press("Escape");
+    await sheet(page).getByRole("button", { name: /not recorded from 13:00/ }).click();
+    await checkScreen(page, "fill in a gap");
+    await page.goto("/projects");
+    await expect(timer(page)).toBeVisible();
+    await checkScreen(page, "the timer on another page");
+  });
 });
 
 test("the setup screen", async ({ page }) => {

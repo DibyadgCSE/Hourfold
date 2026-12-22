@@ -1,23 +1,28 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { hoursShown, placeSideBySide, slotAt, snapStart, type Span } from "@/lib/day-plan";
-import { toClock } from "@/lib/time";
+import type { Day } from "@/lib/dates";
+import { hoursShown, slotAt, snapStart, type Span } from "@/lib/day-plan";
+import { boxesFor, isUnanswered, type Box, type DayNow, type Entry } from "@/lib/day-view";
+import { duration, toClock } from "@/lib/time";
 import { useAppData } from "../app-data";
-import { useBlocks, type Block } from "../blocks";
+import { useDayStore } from "../day-store";
+import { useDialogs } from "../dialogs";
+import { useRecording } from "../use-recording";
+import { PlanAnswers, TimelineBox } from "./timeline-box";
 import styles from "./today.module.css";
 
 const HOUR_HEIGHT = 80;
 /** Mouse movement below this is a click. */
 const DRAG_FROM = 4;
 
-type Drag = { id: string; start: number };
+type Drag = { key: string; start: number };
 
 /** Follows a mouse or pen from the moment it is pressed on a block. */
 function useDragging(minuteAt: (clientY: number) => number, limits: Span) {
-  const { moveBlock } = useBlocks();
+  const { save } = useDayStore();
   const [drag, setDrag] = useState<Drag | null>(null);
-  const press = useRef<{ block: Block; y: number; grabbedAt: number } | null>(null);
+  const press = useRef<{ box: Box; y: number; grabbedAt: number } | null>(null);
   const skipClick = useRef(false);
 
   const isDragging = drag !== null;
@@ -37,15 +42,26 @@ function useDragging(minuteAt: (clientY: number) => number, limits: Span) {
     setDrag(null);
   }
 
-  const handlers = (block: Block) => ({
+  function move({ entry, start: before, end }: Box, start: number) {
+    const { block } = entry;
+    void save({
+      changes: {
+        blocks: [{ id: block.id, plan_start: start, plan_end: start + end - before }],
+      },
+      saved: `${block.name} moved to ${toClock(start)}`,
+      undone: `${block.name} moved back`,
+    });
+  }
+
+  const handlers = (box: Box) => ({
     onPointerDown(event: React.PointerEvent) {
       skipClick.current = false;
       // A finger scrolls the page. On touch, the block's details change its time.
       if (event.button !== 0 || event.pointerType === "touch") return;
       press.current = {
-        block,
+        box,
         y: event.clientY,
-        grabbedAt: minuteAt(event.clientY) - block.plan_start,
+        grabbedAt: minuteAt(event.clientY) - box.start,
       };
     },
     onPointerMove(event: React.PointerEvent) {
@@ -56,20 +72,20 @@ function useDragging(minuteAt: (clientY: number) => number, limits: Span) {
         event.currentTarget.setPointerCapture(event.pointerId);
         skipClick.current = true;
       }
-      const { plan_start, plan_end } = pressed.block;
+      const { start, end } = pressed.box;
       setDrag({
-        id: block.id,
+        key: box.key,
         start: snapStart(
           minuteAt(event.clientY) - pressed.grabbedAt,
-          plan_end - plan_start,
+          end - start,
           limits,
         ),
       });
     },
     onPointerUp() {
       const pressed = press.current;
-      if (pressed && drag && drag.start !== pressed.block.plan_start) {
-        void moveBlock(pressed.block, drag.start);
+      if (pressed && drag && drag.start !== pressed.box.start) {
+        move(pressed.box, drag.start);
       }
       stop();
     },
@@ -86,28 +102,26 @@ function useDragging(minuteAt: (clientY: number) => number, limits: Span) {
 }
 
 export function Timeline({
-  blocks,
-  now,
-  onOpen,
-  onAdd,
+  day,
+  entries,
+  gaps,
+  dayNow,
   children,
 }: {
-  blocks: Block[];
-  /** Minutes after midnight, or null when the day shown is not today. */
-  now: number | null;
-  onOpen: (block: Block) => void;
-  onAdd: (time: Span) => void;
+  day: Day;
+  entries: Entry[];
+  gaps: Span[];
+  dayNow: DayNow;
   /** What to say when the day is empty. */
   children: React.ReactNode;
 }) {
   const { profile } = useAppData();
+  const { didAsPlanned, skip } = useRecording();
+  const openDialog = useDialogs();
   const lane = useRef<HTMLDivElement>(null);
-  const spans = blocks.map((block) => ({
-    block,
-    start: block.plan_start,
-    end: block.plan_end,
-  }));
-  const hours = hoursShown({ start: profile.day_start, end: profile.day_end }, spans);
+  const now = day === dayNow.today ? dayNow.minute : null;
+  const boxes = boxesFor(entries, dayNow);
+  const hours = hoursShown({ start: profile.day_start, end: profile.day_end }, boxes);
   const limits = { start: hours.first * 60, end: hours.last * 60 };
   const y = (minute: number) => ((minute - limits.start) * HOUR_HEIGHT) / 60;
   const minuteAt = (clientY: number) =>
@@ -118,6 +132,22 @@ export function Timeline({
   const height = y(limits.end);
   const showNow = now !== null && now >= limits.start && now <= limits.end;
   const emptyFrom = Math.max(profile.day_start, now ?? 0);
+
+  function addAt(minute: number) {
+    if (minute >= limits.end) return;
+    const slot = slotAt(minute, boxes);
+    const middle = Math.min(slot.start + 30, slot.end);
+    const isOver = day < dayNow.today || (now !== null && middle <= now);
+    if (!isOver) return openDialog({ kind: "add", day, time: slot });
+    const end = now === null ? slot.end : Math.min(slot.end, now);
+    openDialog({ kind: "add", mode: "did", day, time: { ...slot, end } });
+  }
+
+  // In time order, so Tab moves through the day from morning to evening.
+  const inOrder = [
+    ...boxes.map((box) => ({ start: box.start, box, gap: null })),
+    ...gaps.map((gap) => ({ start: gap.start, box: null, gap })),
+  ].sort((a, b) => a.start - b.start);
 
   return (
     <div className={`hf-tl ${styles.timeline}`} style={{ height: height + 12 }}>
@@ -135,20 +165,47 @@ export function Timeline({
         ref={lane}
         className={`hf-lane ${styles.lane}`}
         onClick={(event) => {
-          if (event.target !== lane.current) return;
-          const minute = minuteAt(event.clientY);
-          if (minute < limits.end) onAdd(slotAt(minute, spans));
+          if (event.target === lane.current) addAt(minuteAt(event.clientY));
         }}
       >
-        {placeSideBySide(spans).map(({ span, column, columns }) => {
-          const { block } = span;
-          const isDragged = drag?.id === block.id;
-          const start = isDragged ? drag.start : span.start;
+        {inOrder.map(({ box, gap }) => {
+          if (gap) {
+            const length = duration(gap.end - gap.start);
+            return (
+              <button
+                key={`gap ${gap.start}`}
+                type="button"
+                className="hf-gap"
+                style={{
+                  top: y(gap.start) + 1,
+                  height: Math.max(17, y(gap.end) - y(gap.start) - 3),
+                }}
+                onClick={() => openDialog({ kind: "gap", day, time: gap })}
+              >
+                <span>
+                  {length} not recorded{" "}
+                  <span className="visually-hidden">
+                    from {toClock(gap.start)} to {toClock(gap.end)}
+                  </span>
+                </span>{" "}
+                <b>Fill in</b>
+              </button>
+            );
+          }
+          const { entry, column, columns } = box;
+          const { block, plan, recordings } = entry;
+          const isDragged = drag?.key === box.key;
+          const start = isDragged ? drag.start : box.start;
+          const open = () => openDialog({ kind: "block", blockId: block.id });
+          const isAsking = box.kind === "plan" && isUnanswered(entry, dayNow);
+          // Once something is recorded, moving the plan would change history.
+          const canDrag = box.kind === "plan" && !recordings.length;
           return (
-            <TimelineBlock
-              key={block.id}
-              block={block}
+            <TimelineBox
+              key={box.key}
+              box={box}
               start={start}
+              hourHeight={HOUR_HEIGHT}
               isDragged={isDragged}
               style={{
                 top: y(start) + 1,
@@ -156,20 +213,36 @@ export function Timeline({
                 width: `calc(${100 / columns}% - ${columns > 1 ? 4 : 0}px)`,
               }}
               button={{
-                ...handlers(block),
+                ...(canDrag && handlers(box)),
                 onClick: () => {
-                  if (!endedDrag()) onOpen(block);
+                  if (!endedDrag()) open();
                 },
               }}
+              answers={
+                isAsking &&
+                plan && (
+                  <PlanAnswers
+                    name={block.name}
+                    onDid={() => didAsPlanned(block, plan)}
+                    onChange={open}
+                    onSkip={() => skip(block)}
+                  />
+                )
+              }
             />
           );
         })}
         {showNow && (
-          <div className={`hf-now ${styles.now}`} style={{ top: y(now) }} data-now aria-hidden="true">
+          <div
+            className={`hf-now ${styles.now}`}
+            style={{ top: y(now) }}
+            data-now
+            aria-hidden="true"
+          >
             <span className="hf-mono">{toClock(now)}</span>
           </div>
         )}
-        {!blocks.length && (
+        {!entries.length && (
           <div
             className={styles.empty}
             style={{ top: Math.max(20, Math.min(y(emptyFrom) + 24, height - 240)) }}
@@ -178,64 +251,6 @@ export function Timeline({
           </div>
         )}
       </div>
-    </div>
-  );
-}
-
-function TimelineBlock({
-  block,
-  start,
-  isDragged,
-  style,
-  button,
-}: {
-  block: Block;
-  start: number;
-  isDragged: boolean;
-  style: React.CSSProperties;
-  button: React.ComponentProps<"button">;
-}) {
-  const { allAreas } = useAppData();
-  const length = block.plan_end - block.plan_start;
-  const area = allAreas.find(({ id }) => id === block.area_id)?.name;
-  const height = Math.max(15, (length * HOUR_HEIGHT) / 60 - 3);
-  const isTiny = height < 22;
-  const lineHeight = isTiny ? 15 : 20;
-  // One line sits in the middle of a short block, inside its 1.5px outline.
-  const paddingTop = height < 44 ? Math.max(0, (height - lineHeight) / 2 - 1.5) : 7;
-
-  return (
-    <div
-      className={`hf-block hf-planned ${isTiny ? "hf-block-tiny" : ""} ${isDragged ? styles.dragged : ""}`}
-      style={{ ...style, height, right: "auto" }}
-    >
-      <div className={`hf-block-text ${styles.text}`} style={{ paddingTop }} aria-hidden="true">
-        <div className="hf-row">
-          <b>{block.name}</b>
-          {area && <span className="hf-small">{area}</span>}
-          {isDragged && height < 48 && (
-            <span className="hf-mono hf-end">{toClock(start)}</span>
-          )}
-        </div>
-        {height >= 48 && (
-          <div className="hf-mono hf-block-times">
-            {toClock(start)}–{toClock(start + length)}
-          </div>
-        )}
-      </div>
-      <button
-        type="button"
-        className={`hf-block-open ${styles.open}`}
-        aria-label={[
-          block.name,
-          area,
-          `${toClock(block.plan_start)} to ${toClock(block.plan_end)}`,
-          "planned",
-        ]
-          .filter(Boolean)
-          .join(", ")}
-        {...button}
-      />
     </div>
   );
 }
