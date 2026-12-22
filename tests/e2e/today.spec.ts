@@ -1,43 +1,25 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createPerson, planBlocks, savedBlocks, signIn } from "./people";
-
-// The browser's clock stands still at 14:20 yesterday. A time in the past keeps
-// the sign-in, which uses the real clock, from looking out of date.
-const dayAt = (daysFromNow: number) =>
-  new Date(Date.now() + daysFromNow * 86_400_000).toLocaleDateString("en-CA", {
-    timeZone: "Asia/Dhaka",
-  });
-const TODAY = dayAt(-1);
-const TOMORROW = dayAt(0);
-const at = (time: string) => new Date(`${TODAY}T${time}:00+06:00`);
+import {
+  block,
+  isPhone,
+  openAdd,
+  openToday,
+  setClock,
+  sheet,
+  TODAY,
+  TOMORROW,
+} from "./day";
+import { createPerson, planBlocks, savedBlocks, savedRecordings, signIn } from "./people";
 
 test.use({ timezoneId: "Asia/Dhaka" });
 
 let person: { id: string; email: string };
 
-const sheet = (page: Page) => page.getByRole("region", { name: "Your day" });
-const block = (page: Page, name: string) =>
-  sheet(page).getByRole("button", { name: new RegExp(`^${name},`) });
-const isPhone = (page: Page) => page.viewportSize()!.width <= 820;
-
-async function openToday(page: Page) {
-  await page.clock.setFixedTime(at("14:20"));
-  await signIn(page, person.email);
-  await expect(sheet(page)).toBeVisible();
-}
-
-async function openAdd(page: Page) {
-  await page
-    .getByRole("button", { name: isPhone(page) ? "Add" : "Add block", exact: true })
-    .click();
-  return page.getByRole("dialog", { name: "Add to your day" });
-}
-
 const thesis = {
   day: TODAY,
   name: "Thesis",
-  plan_start: 540,
-  plan_end: 660,
+  plan_start: 960,
+  plan_end: 1080,
   area: "Study",
 };
 
@@ -46,7 +28,7 @@ test.beforeEach(async () => {
 });
 
 test("a block can be added, and taken away again", async ({ page }) => {
-  await openToday(page);
+  await openToday(page, person);
   await expect(page.getByRole("heading", { name: "Nothing planned yet" })).toBeVisible();
   await expect(page.getByText("7h 40m left today")).toBeVisible();
 
@@ -77,7 +59,7 @@ test("a block can be added, and taken away again", async ({ page }) => {
 });
 
 test("the form says what is missing", async ({ page }) => {
-  await openToday(page);
+  await openToday(page, person);
   const dialog = await openAdd(page);
   await dialog.getByRole("button", { name: "Add block" }).click();
   await expect(dialog.getByText("Give it a name.")).toBeVisible();
@@ -97,7 +79,7 @@ test("the form says what is missing", async ({ page }) => {
 
 test("a block can be changed, deleted and brought back", async ({ page }) => {
   await planBlocks(person.id, [thesis]);
-  await openToday(page);
+  await openToday(page, person);
   await block(page, "Thesis").click();
   const dialog = page.getByRole("dialog", { name: "Block details" });
   await dialog.getByLabel("Name").fill("Thesis chapter");
@@ -132,7 +114,7 @@ test("a block can be changed, deleted and brought back", async ({ page }) => {
 
 test("other days have their own plans", async ({ page }) => {
   await planBlocks(person.id, [thesis, { ...thesis, day: TOMORROW, name: "Dentist" }]);
-  await openToday(page);
+  await openToday(page, person);
   await page.getByRole("link", { name: "Next day" }).click();
   await expect(block(page, "Dentist")).toBeVisible();
   await expect(block(page, "Thesis")).toBeHidden();
@@ -158,14 +140,14 @@ test("other days have their own plans", async ({ page }) => {
 
 test("today opens at the present moment and follows the clock", async ({ page }) => {
   await planBlocks(person.id, [{ ...thesis, plan_start: 870, plan_end: 930 }]);
-  await openToday(page);
+  await openToday(page, person);
   await expect(page.locator("[data-now]")).toBeInViewport();
   await expect(block(page, "Thesis")).toBeInViewport();
   await expect(page.getByText("1h planned, 6h 40m free")).toBeVisible();
-  await page.clock.setFixedTime(at("14:45"));
+  await setClock(page, "14:45");
   await expect(page.getByText("7h 15m left today")).toBeVisible();
   await expect(page.getByText("45m planned, 6h 30m free")).toBeVisible();
-  await page.clock.setFixedTime(at("22:05"));
+  await setClock(page, "22:05");
   await expect(page.getByText("Your day is over")).toBeVisible();
 });
 
@@ -174,14 +156,14 @@ test("blocks at the same time sit side by side", async ({ page }) => {
     { ...thesis, plan_start: 840, plan_end: 960 },
     { ...thesis, name: "Laundry", plan_start: 900, plan_end: 930 },
   ]);
-  await openToday(page);
+  await openToday(page, person);
   const first = (await block(page, "Thesis").boundingBox())!;
   const second = (await block(page, "Laundry").boundingBox())!;
   expect(first.x + first.width).toBeLessThanOrEqual(second.x);
 });
 
 test("a click on free time starts a block there", async ({ page }) => {
-  await openToday(page);
+  await openToday(page, person);
   // 18:00 is four hours, so 320 pixels, above the end of the day.
   const box = (await sheet(page).boundingBox())!;
   await sheet(page).click({ position: { x: box.width - 40, y: box.height - 320 } });
@@ -192,7 +174,7 @@ test("a click on free time starts a block there", async ({ page }) => {
 test("a block can be dragged to another time", async ({ page }) => {
   test.skip(isPhone(page), "Dragging is for a mouse or pen");
   await planBlocks(person.id, [{ ...thesis, plan_start: 870, plan_end: 930 }]);
-  await openToday(page);
+  await openToday(page, person);
   const drag = async (by: number) => {
     const box = (await block(page, "Thesis").boundingBox())!;
     await page.mouse.move(box.x + 200, box.y + 20);
@@ -216,7 +198,7 @@ test("a block can be dragged to another time", async ({ page }) => {
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect(block(page, "Thesis")).toHaveAccessibleName(/14:30 to 15:30/);
 
-  await page.route("**/rest/v1/blocks**", (route) => route.abort());
+  await page.route("**/rpc/save_day", (route) => route.abort());
   await drag(80);
   await page.mouse.up();
   await expect(page.getByText(/not saved\. Nothing was changed\./)).toBeVisible();
@@ -224,18 +206,18 @@ test("a block can be dragged to another time", async ({ page }) => {
 });
 
 test("nothing typed is lost when saving fails", async ({ page }) => {
-  await openToday(page);
+  await openToday(page, person);
   const dialog = await openAdd(page);
   await dialog.getByLabel("What").fill("Read");
   // The block arrives, but the answer gets lost on the way back.
-  await page.route("**/rest/v1/blocks**", async (route) => {
+  await page.route("**/rpc/save_day", async (route) => {
     if (route.request().method() === "POST") await route.fetch();
     await route.abort();
   });
   await dialog.getByRole("button", { name: "Add block" }).click();
   await expect(dialog.getByText("What you entered is still here.")).toBeVisible();
   await expect(dialog.getByLabel("What")).toHaveValue("Read");
-  await page.unrouteAll();
+  await page.unroute("**/rpc/save_day");
   await dialog.getByLabel("What").fill("Read a chapter");
   await dialog.getByRole("button", { name: "Add block" }).click();
   await expect(block(page, "Read a chapter")).toBeVisible();
@@ -247,37 +229,38 @@ test("a day that does not load offers another try", async ({ page }) => {
   await page.route("**/rest/v1/blocks**", (route) =>
     route.fulfill({ status: 400, json: {} }),
   );
-  await page.clock.setFixedTime(at("14:20"));
+  await setClock(page, "14:20");
   await signIn(page, person.email);
   await expect(
     page.getByRole("heading", { name: "We could not load this day" }),
   ).toBeVisible();
-  await page.unrouteAll();
+  await page.unroute("**/rest/v1/blocks**");
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(block(page, "Thesis")).toBeVisible();
 });
 
 test("changes on two devices do not overwrite each other", async ({ page, browser }) => {
   await planBlocks(person.id, [thesis]);
-  await openToday(page);
+  await openToday(page, person);
   const other = await (await browser.newContext({ timezoneId: "Asia/Dhaka" })).newPage();
-  await openToday(other);
+  await openToday(other, person);
 
+  // Both have the form open, so neither has seen the other's change.
+  for (const on of [page, other]) await block(on, "Thesis").click();
   const edit = async (on: Page, label: string, value: string) => {
-    await block(on, "Thesis").click();
     await on.getByRole("dialog").getByLabel(label, { exact: true }).fill(value);
     await on.getByRole("button", { name: "Save changes" }).click();
     await expect(on.getByText("Changes saved")).toBeVisible();
   };
   await edit(page, "Name", "Thesis draft");
-  await edit(other, "Planned from", "10:00");
+  await edit(other, "Planned from", "17:00");
   expect(await savedBlocks(person.id)).toMatchObject([
-    { name: "Thesis draft", plan_start: 600, plan_end: 720 },
+    { name: "Thesis draft", plan_start: 1020, plan_end: 1140 },
   ]);
 
+  await expect(block(page, "Thesis draft")).toHaveAccessibleName(/17:00 to 19:00/);
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(page.getByText(/has changed since, so it was left as it is/)).toBeVisible();
-  await expect(block(page, "Thesis draft")).toHaveAccessibleName(/10:00 to 12:00/);
 
   await block(page, "Thesis draft").click();
   await block(other, "Thesis draft").click();
@@ -286,11 +269,12 @@ test("changes on two devices do not overwrite each other", async ({ page, browse
   await page.getByRole("dialog").getByLabel("Name").fill("Too late");
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("This block was deleted on another device.")).toBeVisible();
+  expect(await savedRecordings(person.id)).toEqual([]);
 });
 
 test("a block keeps the name of an area that was removed", async ({ page }) => {
   await planBlocks(person.id, [thesis]);
-  await openToday(page);
+  await openToday(page, person);
   await page.getByRole("link", { name: "Settings" }).click();
   await page.getByRole("button", { name: "Remove Study" }).click();
   await expect(page.getByText("Study removed.")).toBeVisible();

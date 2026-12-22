@@ -2,35 +2,40 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { Icon } from "@/components/icon";
-import { useNow } from "@/components/use-now";
-import { addDays, dayOf, isDay, longDay, minuteOf, shortDay, type Day } from "@/lib/dates";
-import { lengthOf } from "@/lib/day-plan";
+import { addDays, isDay, longDay, shortDay, type Day } from "@/lib/dates";
+import { gapsOn, plansAhead } from "@/lib/day-view";
 import { duration } from "@/lib/time";
-import { AddBlockDialog, BlockDetailsDialog, type NewBlock } from "../block-dialogs";
 import { useAppData } from "../app-data";
-import { useDay, type Block } from "../blocks";
+import { useDay, useDayNow } from "../day-store";
+import { useDialogs } from "../dialogs";
 import { Loading } from "../loading-states";
+import { RecordingPanel } from "../recording-panels";
+import { useRecording } from "../use-recording";
 import { TimeLeft } from "./time-left";
 import { Timeline } from "./timeline";
+import { ToFillIn } from "./to-fill-in";
 import styles from "./today.module.css";
 
 export function Today() {
   const { profile } = useAppData();
-  const now = useNow();
-  const today = dayOf(now);
+  const { today } = useDayNow();
   const wanted = useSearchParams().get("day");
   const day = isDay(wanted) ? wanted : today;
   const isToday = day === today;
-  const { status, blocks, retry } = useDay(day);
-  const [adding, setAdding] = useState<NewBlock | null>(null);
-  const [opened, setOpened] = useState<Block | null>(null);
+  const { status, entries, blanks, dayNow, retry } = useDay(day);
+  const openDialog = useDialogs();
+  const { running, afterOldTimer } = useRecording();
 
-  const plans = blocks.map(({ plan_start, plan_end }) => ({
-    start: plan_start,
-    end: plan_end,
-  }));
+  const planned = entries.reduce(
+    (sum, { plan }) => sum + (plan ? plan.end - plan.start : 0),
+    0,
+  );
+  const recorded = Math.round(
+    entries.reduce((sum, { parts }) => sum + parts.reduce((n, p) => n + p.minutes, 0), 0),
+  );
+  const gaps = gapsOn(day, entries, blanks, profile.day_end, dayNow);
   const isLoaded = status === "loaded";
   useOpenAtNow(isLoaded ? day : null, isToday);
 
@@ -46,7 +51,15 @@ export function Today() {
           </h1>
           {isLoaded && (
             <p className="hf-small">
-              {plans.length ? `${duration(lengthOf(plans))} planned` : "Nothing planned yet"}
+              {entries.length ? (
+                <>
+                  {duration(planned)} planned, {duration(recorded)}{" "}
+                  <span className={styles.onPc}>recorded</span>
+                  <span className={styles.onPhone}>done</span>
+                </>
+              ) : (
+                "Nothing planned yet"
+              )}
             </p>
           )}
         </div>
@@ -81,7 +94,7 @@ export function Today() {
         <button
           type="button"
           className={`hf-btn ${styles.onPc}`}
-          onClick={() => setAdding({ day })}
+          onClick={() => openDialog({ kind: "add", day })}
         >
           <Icon name="plus" size={16} />
           Add block
@@ -107,49 +120,81 @@ export function Today() {
         <>
           {isToday && (
             <TimeLeft
-              now={minuteOf(now)}
+              now={dayNow.minute}
               day={{ start: profile.day_start, end: profile.day_end }}
-              plans={plans}
+              plans={plansAhead(entries)}
             />
           )}
-          <section className={`hf-panel ${styles.sheet}`} aria-label="Your day">
-            <svg
-              className={`${styles.fold} ${styles.onPc}`}
-              width="29"
-              height="29"
-              aria-hidden="true"
-            >
-              <path d="M0 0H29V29Z" fill="var(--bg)" />
-              <path d="M.5 .5L28.5 28.5H.5Z" fill="var(--raised)" stroke="var(--axis)" />
-            </svg>
-            <Timeline
-              key={day}
-              blocks={blocks}
-              now={isToday ? minuteOf(now) : null}
-              onOpen={setOpened}
-              onAdd={(time) => setAdding({ day, time })}
-            >
-              <div>
-                <h2 className="hf-h2">Nothing planned yet</h2>
-                <p className="hf-small">
-                  Start with one thing you know you will do. You can add the rest as
-                  you go.
-                </p>
-              </div>
-              <button
-                type="button"
-                className="hf-btn hf-btn-main"
-                onClick={() => setAdding({ day })}
+          <div className={styles.columns}>
+            <section className={`hf-panel ${styles.sheet}`} aria-label="Your day">
+              <svg
+                className={`${styles.fold} ${styles.onPc}`}
+                width="29"
+                height="29"
+                aria-hidden="true"
               >
-                Add a block
-              </button>
-            </Timeline>
-          </section>
+                <path d="M0 0H29V29Z" fill="var(--bg)" />
+                <path d="M.5 .5L28.5 28.5H.5Z" fill="var(--raised)" stroke="var(--axis)" />
+              </svg>
+              <div className="hf-legend">
+                <span>
+                  <i className="hf-dash" />
+                  Planned
+                </span>
+                <span>
+                  <i className="hf-done" />
+                  Done
+                </span>
+                <span>
+                  <i className="hf-live" />
+                  Recording
+                </span>
+                <span>
+                  <i className="hf-unplanned" />
+                  Unplanned
+                </span>
+              </div>
+              <Timeline
+                key={day}
+                day={day}
+                entries={entries}
+                gaps={gaps}
+                dayNow={dayNow}
+              >
+                <div>
+                  <h2 className="hf-h2">Nothing planned yet</h2>
+                  <p className="hf-small">
+                    Start with one thing you know you will do. You can add the rest as
+                    you go.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="hf-btn hf-btn-main"
+                  onClick={() => openDialog({ kind: "add", day })}
+                >
+                  Add a block
+                </button>
+                {isToday && !running && (
+                  <button
+                    type="button"
+                    className="hf-btn"
+                    onClick={() =>
+                      afterOldTimer(() => openDialog({ kind: "add", day, mode: "now" }))
+                    }
+                  >
+                    Record what I&apos;m doing now
+                  </button>
+                )}
+              </Timeline>
+            </section>
+            <aside className={styles.aside} aria-label="Recording and what to fill in">
+              <RecordingPanel isLarge />
+              <ToFillIn day={day} entries={entries} gaps={gaps} dayNow={dayNow} />
+            </aside>
+          </div>
         </>
       )}
-
-      {adding && <AddBlockDialog start={adding} onClose={() => setAdding(null)} />}
-      {opened && <BlockDetailsDialog block={opened} onClose={() => setOpened(null)} />}
     </>
   );
 }

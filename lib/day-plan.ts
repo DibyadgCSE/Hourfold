@@ -81,11 +81,14 @@ const DRAWN_AT_LEAST = 12;
  * Puts spans in time order, and side by side where they overlap. Each one gets
  * its column and how many columns share the width there.
  */
-export function placeSideBySide<T extends Span>(spans: T[]) {
+export function placeSideBySide<T extends Span & { drawnAtLeast?: number }>(
+  spans: T[],
+) {
   const placed: { span: T; column: number; columns: number }[] = [];
   let group: typeof placed = [];
   let groupEnd = -1;
-  const drawnEnd = ({ start, end }: Span) => Math.max(end, start + DRAWN_AT_LEAST);
+  const drawnEnd = ({ start, end, drawnAtLeast = DRAWN_AT_LEAST }: T) =>
+    Math.max(end, start + drawnAtLeast);
 
   const finishGroup = () => {
     const columns = Math.max(0, ...group.map(({ column }) => column)) + 1;

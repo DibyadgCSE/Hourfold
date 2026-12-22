@@ -62,9 +62,11 @@ export async function savedFor(id: string) {
 type PlannedBlock = {
   day: string;
   name: string;
-  plan_start: number;
-  plan_end: number;
+  plan_start?: number;
+  plan_end?: number;
   area?: string;
+  /** Recorded times, such as ["2026-12-22T09:00:00+06:00", null]. */
+  recorded?: [string, string | null][];
 };
 
 export async function planBlocks(userId: string, blocks: PlannedBlock[]) {
@@ -73,16 +75,53 @@ export async function planBlocks(userId: string, blocks: PlannedBlock[]) {
     .select("id, name")
     .eq("user_id", userId)
     .throwOnError();
+  const rows = blocks.map(({ area, day, name, plan_start, plan_end }) => ({
+    id: randomUUID(),
+    user_id: userId,
+    day,
+    name,
+    plan_start,
+    plan_end,
+    area_id: areas.find(({ name }) => name === area)?.id ?? null,
+  }));
+  await admin.from("blocks").insert(rows).throwOnError();
   await admin
-    .from("blocks")
+    .from("recordings")
     .insert(
-      blocks.map(({ area, ...block }) => ({
-        ...block,
-        user_id: userId,
-        area_id: areas.find(({ name }) => name === area)?.id ?? null,
-      })),
+      blocks.flatMap(({ recorded = [] }, i) =>
+        recorded.map(([started_at, ended_at]) => ({
+          user_id: userId,
+          block_id: rows[i]!.id,
+          started_at,
+          ended_at,
+          time_zone: "Asia/Dhaka",
+        })),
+      ),
     )
     .throwOnError();
+}
+
+/** The recordings that are not deleted, as "Read 09:00:00-10:00:00" in Dhaka. */
+export async function savedRecordings(userId: string) {
+  const { data } = await admin
+    .from("recordings")
+    .select("started_at, ended_at, blocks!inner(name)")
+    .eq("user_id", userId)
+    .is("deleted_at", null)
+    .order("started_at")
+    .overrideTypes<
+      { started_at: string; ended_at: string | null; blocks: { name: string } }[],
+      { merge: false }
+    >()
+    .throwOnError();
+  const clock = (moment: string | null) =>
+    moment
+      ? new Date(moment).toLocaleTimeString("en-GB", { timeZone: "Asia/Dhaka" })
+      : "now";
+  return data.map(
+    ({ started_at, ended_at, blocks }) =>
+      `${blocks.name} ${clock(started_at)}-${clock(ended_at)}`,
+  );
 }
 
 /** The blocks that are not deleted, in time order. */

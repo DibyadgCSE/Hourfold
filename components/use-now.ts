@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { now } from "@/lib/clock";
 
 const MINUTE = 60_000;
 
@@ -14,10 +15,17 @@ function subscribe(onChange: () => void) {
   };
 }
 
-const currentMinute = () => Math.floor(Date.now() / MINUTE);
+const currentMinute = () => Math.floor(now() / MINUTE);
 
 /** The time now, to the minute. Whoever uses it is drawn again every minute. */
 export function useNow() {
   const minute = useSyncExternalStore(subscribe, currentMinute, () => 0);
   return new Date(minute * MINUTE);
+}
+
+const currentSecond = () => Math.floor(now() / 1000);
+
+/** The same to the second, in milliseconds. Only for a running stopwatch. */
+export function useNowInSeconds() {
+  return useSyncExternalStore(subscribe, currentSecond, () => 0) * 1000;
 }

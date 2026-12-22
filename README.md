@@ -48,7 +48,9 @@ same settings, entered by hand:
   tells strangers whether an email address has an account.
 - Passwords of at least 8 characters.
 - The site's address as the Site URL, and `<address>/**` as a redirect URL.
-- Both email templates.
+- Both email templates. A free project only accepts them once it sends email
+  through its own SMTP server, set in the same place. Until then, add people by
+  hand under Authentication, Users, already confirmed.
 
 ## Database
 

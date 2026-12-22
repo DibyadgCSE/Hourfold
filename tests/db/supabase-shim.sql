@@ -16,3 +16,5 @@ grant usage on schema auth, public to anon, authenticated;
 -- have to close them again, so start from the same open position.
 alter default privileges in schema public grant all on tables to anon, authenticated;
 alter default privileges in schema public grant all on functions to anon, authenticated;
+
+create publication supabase_realtime;

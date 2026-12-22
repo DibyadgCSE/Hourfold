@@ -11,7 +11,7 @@
     "build": "next build",
     "build:local": "node --env-file=.env.development node_modules/next/dist/bin/next build",
     "start": "serve out --listen 3000",
-    "supabase": "supabase start -x imgproxy,logflare,vector,storage-api,realtime,postgres-meta,studio,edge-runtime,supavisor",
+    "supabase": "supabase start -x imgproxy,logflare,vector,storage-api,postgres-meta,studio,edge-runtime,supavisor",
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",
     "test:unit": "vitest run --dir lib",

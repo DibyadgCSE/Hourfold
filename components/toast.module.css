@@ -22,4 +22,7 @@
   .place {
     bottom: calc(88px + env(safe-area-inset-bottom));
   }
+  :global([data-recording]) ~ .place {
+    bottom: calc(156px + env(safe-area-inset-bottom));
+  }
 }

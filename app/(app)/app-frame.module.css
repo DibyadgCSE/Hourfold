@@ -91,6 +91,10 @@
     gap: var(--space-4);
     border: 0;
   }
+  /* Room for the timer above the tabs. */
+  .frame[data-recording] .main {
+    padding-bottom: calc(168px + env(safe-area-inset-bottom));
+  }
   .tabs {
     display: flex;
     align-items: center;

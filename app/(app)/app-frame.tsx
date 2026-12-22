@@ -2,18 +2,20 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { Icon, type IconName } from "@/components/icon";
 import { Logo } from "@/components/logo";
+import { now } from "@/lib/clock";
 import { dayOf, isDay } from "@/lib/dates";
 import { usePersonData } from "@/lib/person-data";
 import { choseToLeave, useSession } from "@/lib/session";
 import { AppDataProvider } from "./app-data";
 import styles from "./app-frame.module.css";
-import { AddBlockDialog, type NewBlock } from "./block-dialogs";
-import { BlocksProvider } from "./blocks";
+import { DayStoreProvider, useRunning } from "./day-store";
+import { DialogsProvider, useDialogs } from "./dialogs";
 import { LoadFailed, Loading } from "./loading-states";
 import { OfflineNotice } from "./offline-notice";
+import { RecordingBar, RecordingPanel } from "./recording-panels";
 
 const places: { href: string; label: string; icon: IconName }[] = [
   { href: "/today", label: "Today", icon: "today" },
@@ -24,13 +26,11 @@ const places: { href: string; label: string; icon: IconName }[] = [
 /** The menu, and the gate in front of every screen that needs an account. */
 export function AppFrame({ children }: { children: React.ReactNode }) {
   const router = useRouter();
-  const path = usePathname();
   const session = useSession();
   const user = session.status === "signed-in" ? session.user : null;
   const loaded = usePersonData(user?.id ?? null);
   const needsSetup = loaded.status === "loaded" && !loaded.data.profile;
 
-  const [adding, setAdding] = useState<NewBlock | null>(null);
   const wasSignedIn = useRef(false);
 
   useEffect(() => {
@@ -47,36 +47,76 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
     if (needsSetup) router.replace("/set-up");
   }, [needsSetup, router]);
 
-  const current = (href: string) => (path === href ? "page" : undefined);
-
-  /** Adds to the day on the screen, or to today from any other page. */
-  function add() {
-    const shown = new URLSearchParams(location.search).get("day");
-    setAdding({ day: isDay(shown) ? shown : dayOf(new Date()) });
-  }
-
-  let ready = false;
-  let content = <Loading />;
-  if (session.status === "unreachable") content = <LoadFailed onRetry={session.retry} />;
-  else if (loaded.status === "failed") content = <LoadFailed onRetry={loaded.retry} />;
-  else if (user && loaded.status === "loaded" && loaded.data.profile) {
-    ready = true;
-    content = (
+  if (user && loaded.status === "loaded" && loaded.data.profile) {
+    return (
       <AppDataProvider
         key={user.id}
         user={user}
         loaded={{ ...loaded.data, profile: loaded.data.profile }}
       >
-        <BlocksProvider>
-          {children}
-          {adding && <AddBlockDialog start={adding} onClose={() => setAdding(null)} />}
-        </BlocksProvider>
+        <DayStoreProvider>
+          <DialogsProvider>
+            <OpenFrame>{children}</OpenFrame>
+          </DialogsProvider>
+        </DayStoreProvider>
       </AppDataProvider>
     );
   }
 
+  let content = <Loading />;
+  if (session.status === "unreachable") content = <LoadFailed onRetry={session.retry} />;
+  else if (loaded.status === "failed") content = <LoadFailed onRetry={loaded.retry} />;
   return (
-    <div className={styles.frame}>
+    <Frame>
+      <OfflineNotice />
+      {content}
+    </Frame>
+  );
+}
+
+/** The frame once everything that it shows is there. */
+function OpenFrame({ children }: { children: React.ReactNode }) {
+  const path = usePathname();
+  const openDialog = useDialogs();
+  const isRecording = useRunning() !== null;
+
+  /** Adds to the day on the screen, or to today from any other page. */
+  function add() {
+    const shown = new URLSearchParams(location.search).get("day");
+    openDialog({ kind: "add", day: isDay(shown) ? shown : dayOf(new Date(now())) });
+  }
+
+  return (
+    <Frame
+      onAdd={add}
+      isRecording={isRecording}
+      // Today has its own, larger one.
+      panel={path !== "/today" && <RecordingPanel />}
+      bar={<RecordingBar />}
+    >
+      <OfflineNotice isRecording={isRecording} />
+      {children}
+    </Frame>
+  );
+}
+
+function Frame({
+  onAdd,
+  isRecording = false,
+  panel,
+  bar,
+  children,
+}: {
+  onAdd?: () => void;
+  isRecording?: boolean;
+  panel?: React.ReactNode;
+  bar?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  const path = usePathname();
+  const current = (href: string) => (path === href ? "page" : undefined);
+  return (
+    <div className={styles.frame} data-recording={isRecording || undefined}>
       <a className={styles.skip} href="#content">
         Skip to content
       </a>
@@ -96,11 +136,12 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
             Settings
           </Link>
         </nav>
+        {panel}
       </header>
       <main id="content" tabIndex={-1} className={styles.main}>
-        <OfflineNotice />
-        {content}
+        {children}
       </main>
+      {bar}
       <nav aria-label="Main, phone" className={styles.tabs}>
         {places.map(({ href, label, icon }) => (
           <Link key={href} href={href} aria-current={current(href)}>
@@ -112,8 +153,8 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
           type="button"
           className={`hf-btn hf-btn-main ${styles.add}`}
           aria-label="Add"
-          disabled={!ready}
-          onClick={add}
+          disabled={!onAdd}
+          onClick={onAdd}
         >
           <Icon name="plus" size={22} />
         </button>

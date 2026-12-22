@@ -1,0 +1,32 @@
+.times {
+  align-items: flex-end;
+}
+.running {
+  display: flex;
+  align-items: center;
+  height: var(--field-height);
+  font-size: 0.9375rem;
+  color: var(--blue);
+}
+.problem {
+  padding-top: 6px;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: var(--brick);
+}
+.actions > button {
+  flex: 1;
+}
+.more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.more > :last-child:not(:first-child),
+.more > .start {
+  margin-left: auto;
+}
+.remove {
+  height: var(--field-height);
+}
