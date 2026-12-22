@@ -8,7 +8,7 @@
       <h1 style="margin:0 0 8px;font-size:22px;line-height:30px;font-weight:500">Confirm your email</h1>
       <p style="margin:0 0 24px">Press the button to confirm this address and set up your first day.</p>
       <p style="margin:0 0 24px">
-        <a href="{{ .SiteURL }}/confirm?token_hash={{ .TokenHash }}" style="display:inline-block;padding:12px 18px;border-radius:8px;background:#2747a3;color:#ffffff;font-weight:500;text-decoration:none">Confirm my email</a>
+        <a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}" style="display:inline-block;padding:12px 18px;border-radius:8px;background:#2747a3;color:#ffffff;font-weight:500;text-decoration:none">Confirm my email</a>
       </p>
       <p style="margin:0;font-size:14px;line-height:21px;color:#5e554a">The link works once, for one hour. If you did not sign up for Hourfold, you can ignore this email.</p>
     </div>

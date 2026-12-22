@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Field } from "@/components/field";
 import { emailProblem } from "@/lib/auth-messages";
+import { emailLink } from "@/lib/email-links";
 import { googleReady, supabase } from "@/lib/supabase";
 import { AccountPage, Notice } from "../account-page";
 import styles from "../account-page.module.css";
@@ -16,7 +17,10 @@ export function ForgotPasswordForm() {
   const [sent, setSent] = useState(false);
   const { form, busy, slow, errorAt, send } = useAccountForm();
   const address = email.trim();
-  const sendLink = () => supabase().auth.resetPasswordForEmail(address);
+  const sendLink = () => 
+    supabase().auth.resetPasswordForEmail(address, {
+      redirectTo: emailLink("/reset-password"),
+    });
 
   if (sent) {
     return (
