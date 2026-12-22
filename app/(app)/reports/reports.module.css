@@ -1,0 +1,147 @@
+.next[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: default;
+}
+.next[aria-disabled="true"]:hover {
+  background: var(--card);
+}
+.range {
+  flex: 1;
+  padding-left: 4px;
+  font-size: 1rem;
+  font-weight: 500;
+}
+.views {
+  width: 172px;
+}
+.finding {
+  max-width: 760px;
+  font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2rem);
+  line-height: 1.25;
+  font-weight: 500;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.onPhone {
+  display: none;
+}
+.fillIn {
+  height: auto;
+  min-height: 24px;
+  padding: 0;
+}
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--side-width);
+  gap: 32px;
+  align-items: start;
+}
+.head {
+  padding-bottom: 10px;
+}
+.wrap {
+  overflow-wrap: anywhere;
+}
+.recorded {
+  font-size: 0.875rem;
+  text-align: right;
+}
+.change {
+  flex: none;
+  font-size: 0.8125rem;
+}
+.done {
+  background: var(--blue-mid);
+}
+.unplanned {
+  background: var(--sand-deep);
+}
+.columns .named {
+  background: var(--blue);
+}
+
+/* The day on one line */
+.lanes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.lane {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.lane > span {
+  flex: none;
+  width: 56px;
+}
+.lane ul {
+  position: relative;
+  flex: 1;
+  height: 40px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lane li {
+  position: absolute;
+  top: 0;
+  height: 40px;
+  padding: 0 6px;
+  border-radius: 6px;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  line-height: 38px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.lane li:global(.hf-live) {
+  color: var(--field);
+}
+.scale {
+  display: flex;
+  justify-content: space-between;
+  margin-left: 68px;
+}
+
+/* One week */
+.day {
+  border-radius: 6px;
+}
+.day:not([disabled]):hover {
+  background: var(--raised);
+}
+.day[disabled] {
+  cursor: default;
+}
+.figure {
+  font-size: 0.75rem;
+}
+.hint {
+  padding-top: 12px;
+}
+@media (max-width: 1100px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 820px) {
+  .onPhone {
+    display: inline;
+  }
+  .onPc {
+    display: none;
+  }
+  .fillIn {
+    min-height: var(--touch);
+  }
+  .lane li {
+    padding: 0 3px;
+    font-size: 0.75rem;
+  }
+}
+@media (max-width: 420px) {
+  .views {
+    width: 100%;
+  }
+}

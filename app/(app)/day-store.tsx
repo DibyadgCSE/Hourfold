@@ -138,6 +138,32 @@ export function useDay(day: Day) {
   };
 }
 
+/** Loads several days in a row. `rows` holds them once the status is "loaded". */
+export function useDays(days: Day[]) {
+  const { rows, weeks, ensureWeek, retryWeek } = useDayStore();
+  const dayNow = useDayNow();
+  const [first, last] = [weekOf(days[0]!), weekOf(days.at(-1)!)];
+  useEffect(() => {
+    ensureWeek(first);
+    ensureWeek(last);
+  }, [ensureWeek, first, last]);
+  const states = [weeks[first], weeks[last]];
+  return {
+    status: states.includes("failed")
+      ? ("failed" as const)
+      : states.includes(undefined)
+        ? ("loading" as const)
+        : ("loaded" as const),
+    rows,
+    dayNow,
+    retry: () => {
+      for (const week of new Set([first, last])) {
+        if (weeks[week] === "failed") retryWeek(week);
+      }
+    },
+  };
+}
+
 /** Every project with its tasks and time. Loads what is not here yet. */
 export function useProjects() {
   const { rows, history, ensureHistory } = useDayStore();
