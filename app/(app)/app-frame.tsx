@@ -114,7 +114,11 @@ function Frame({
   children: React.ReactNode;
 }) {
   const path = usePathname();
-  const current = (href: string) => (path === href ? "page" : undefined);
+  const current = (href: string) => {
+    if (path === href) return "page";
+    // One project is a page of its own, inside Projects.
+    return path === "/project" && href === "/projects" ? "true" : undefined;
+  };
   return (
     <div className={styles.frame} data-recording={isRecording || undefined}>
       <a className={styles.skip} href="#content">

@@ -49,3 +49,25 @@ export function LoadFailed({ onRetry }: { onRetry: () => void }) {
     </section>
   );
 }
+
+/** For one part of a screen, under a title that is already there. */
+export function PartFailed({ what, onRetry }: { what: string; onRetry: () => void }) {
+  return (
+    <section
+      className="hf-panel"
+      role="alert"
+      style={{ display: "grid", gap: 16, justifyItems: "start" }}
+    >
+      <div>
+        <h2 className="hf-h2">We could not load {what}</h2>
+        <p className="hf-small">
+          Your connection may be down, or something went wrong on our side.
+          Everything you saved is safe.
+        </p>
+      </div>
+      <button type="button" className="hf-btn hf-btn-main" onClick={onRetry}>
+        Try again
+      </button>
+    </section>
+  );
+}

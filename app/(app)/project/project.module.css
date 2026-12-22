@@ -1,0 +1,174 @@
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.back {
+  padding: 0;
+}
+.title {
+  flex: 1 1 240px;
+  overflow-wrap: anywhere;
+}
+.progress {
+  max-width: 112px;
+}
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--side-width);
+  gap: 32px;
+  align-items: start;
+}
+.aside {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+.wrap {
+  overflow-wrap: anywhere;
+}
+.live {
+  color: var(--blue);
+}
+
+/* Tasks */
+.newTask {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 16px;
+}
+.newTask > p {
+  flex: 1 0 100%;
+}
+.newName {
+  flex: 1 1 180px;
+}
+.newDue {
+  flex: 0 1 150px;
+}
+.newButton {
+  height: var(--field-height);
+}
+.problem {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: var(--brick);
+}
+.tasks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.none {
+  padding: 8px 0;
+}
+.done {
+  border-top: 1px solid var(--hairline);
+  padding-top: 4px;
+}
+.done > button {
+  padding: 0;
+}
+/* A larger area to press than the box itself. */
+.tick {
+  justify-content: center;
+  padding: 12px;
+  margin: -12px;
+}
+.taskName {
+  padding: 11px 0;
+  margin: -11px 0;
+  font-weight: 500;
+  text-align: left;
+}
+.taskName:hover {
+  color: var(--blue);
+}
+.isDone .taskName {
+  font-weight: 400;
+  color: var(--ink-2);
+}
+
+/* Beside the tasks */
+.sideTitle {
+  padding-bottom: 10px;
+}
+.sideHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: var(--control);
+}
+.length {
+  font-size: 0.875rem;
+}
+.week {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.week li {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.figure {
+  height: 1.25rem;
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+  white-space: nowrap;
+}
+.column {
+  display: flex;
+  align-items: flex-end;
+  width: 24px;
+}
+.column i {
+  width: 100%;
+  border-radius: var(--radius-fill) var(--radius-fill) 0 0;
+  background: var(--blue-mid);
+}
+.day {
+  width: 100%;
+  margin-top: 3px;
+  padding-top: 6px;
+  border-top: 1px solid var(--axis);
+  text-align: center;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+.week [data-today] i {
+  background: var(--blue);
+}
+.week [data-today] .day {
+  font-weight: 600;
+}
+@media (max-width: 1100px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 820px) {
+  .onPc {
+    display: none;
+  }
+  .title {
+    flex-basis: 100%;
+  }
+  .newName {
+    flex-basis: 100%;
+  }
+  .newDue {
+    flex: 1 1 150px;
+  }
+}
+@media (forced-colors: active) {
+  .column i {
+    background: CanvasText;
+  }
+}

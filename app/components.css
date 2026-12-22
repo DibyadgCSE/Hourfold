@@ -197,6 +197,31 @@ button {
   color: var(--brick);
 }
 
+/* Checkbox: 20px box, 44px touch area on phone */
+.hf-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  min-height: 24px;
+}
+.hf-check input {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  border: 1.5px solid var(--dash);
+  border-radius: var(--radius-check);
+  background: var(--card);
+  flex: none;
+  cursor: pointer;
+}
+.hf-check input:checked {
+  border-color: var(--blue);
+  background: var(--blue)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3'%3E%3Cpath d='M6 12l4 4 8-9'/%3E%3C/svg%3E");
+}
+
 /* Switch between views */
 .hf-seg {
   display: flex;
@@ -528,6 +553,34 @@ button {
   flex: 1;
 }
 
+/* Figures */
+.hf-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 32px;
+}
+.hf-stats > div {
+  flex: 1 1 120px;
+}
+.hf-stat {
+  font-size: 1.5rem;
+  line-height: 2rem;
+  font-weight: 500;
+}
+.hf-progress {
+  display: block;
+  height: 6px;
+  border-radius: var(--radius-bar);
+  background: var(--track);
+  margin-top: 8px;
+}
+.hf-progress i {
+  display: block;
+  height: 6px;
+  border-radius: var(--radius-bar);
+  background: var(--blue);
+}
+
 /* Dialog */
 .hf-dialog {
   border: 0;
@@ -619,6 +672,20 @@ button {
   .hf-btn-form {
     height: var(--control-form);
   }
+  .hf-check {
+    min-height: var(--touch);
+    min-width: var(--touch);
+  }
+  .hf-stats {
+    gap: 12px 16px;
+  }
+  .hf-stats > div {
+    flex-basis: 40%;
+  }
+  .hf-stat {
+    font-size: 1.1875rem;
+    line-height: 1.625rem;
+  }
   .hf-panel {
     padding: 16px;
   }
@@ -654,7 +721,8 @@ button {
   }
 }
 @media (forced-colors: active) {
-  .hf-daybar i {
+  .hf-daybar i,
+  .hf-progress i {
     background: CanvasText;
   }
   .hf-fill,
@@ -667,5 +735,8 @@ button {
   }
   .hf-on-blue .hf-btn {
     border: 1px solid ButtonText;
+  }
+  .hf-check input {
+    appearance: auto;
   }
 }

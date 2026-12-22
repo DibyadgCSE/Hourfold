@@ -59,12 +59,75 @@ export async function savedFor(id: string) {
   return { profile: profile.data, areas: areas.data!.map((area) => area.name) };
 }
 
+type NewProject = {
+  name: string;
+  deadline?: string;
+  finished?: boolean;
+  tasks?: { name: string; due?: string; done?: boolean }[];
+};
+
+/** Adds projects with their tasks. Resolves to the ids of the projects. */
+export async function addProjects(userId: string, projects: NewProject[]) {
+  const done = new Date(Date.now() - 3 * 86_400_000).toISOString();
+  const createdAt = (i: number) => new Date(Date.parse(done) + i * 1000).toISOString();
+  const rows = projects.map(({ name, deadline = null, finished }, i) => ({
+    id: randomUUID(),
+    user_id: userId,
+    name,
+    deadline,
+    finished_at: finished ? done : null,
+    created_at: createdAt(i),
+  }));
+  await admin.from("projects").insert(rows).throwOnError();
+  await admin
+    .from("tasks")
+    .insert(
+      projects.flatMap(({ tasks = [] }, i) =>
+        tasks.map((task, j) => ({
+          user_id: userId,
+          project_id: rows[i]!.id,
+          name: task.name,
+          due_on: task.due ?? null,
+          done_at: task.done ? done : null,
+          created_at: createdAt(j),
+        })),
+      ),
+    )
+    .throwOnError();
+  return rows.map(({ id }) => id);
+}
+
+/** Projects that are not deleted, each with the names of its open and done tasks. */
+export async function savedProjects(userId: string) {
+  const { data } = await admin
+    .from("projects")
+    .select("name, deadline, finished_at, tasks(name, due_on, done_at, deleted_at)")
+    .eq("user_id", userId)
+    .is("deleted_at", null)
+    .order("created_at")
+    .order("created_at", { referencedTable: "tasks" })
+    .throwOnError();
+  return data.map(({ name, deadline, finished_at, tasks }) => {
+    const here = tasks.filter(({ deleted_at }) => !deleted_at);
+    return {
+      name,
+      deadline,
+      finished: finished_at !== null,
+      open: here.filter(({ done_at }) => !done_at).map(({ name }) => name),
+      done: here.filter(({ done_at }) => done_at).map(({ name }) => name),
+    };
+  });
+}
+
 type PlannedBlock = {
   day: string;
   name: string;
   plan_start?: number;
   plan_end?: number;
   area?: string;
+  project?: string;
+  /** Needs its project too. */
+  task?: string;
   /** Recorded times, such as ["2026-12-22T09:00:00+06:00", null]. */
   recorded?: [string, string | null][];
 };
@@ -75,14 +138,28 @@ export async function planBlocks(userId: string, blocks: PlannedBlock[]) {
     .select("id, name")
     .eq("user_id", userId)
     .throwOnError();
-  const rows = blocks.map(({ area, day, name, plan_start, plan_end }) => ({
+  const { data: tasks } = await admin
+    .from("tasks")
+    .select("id, name")
+    .eq("user_id", userId)
+    .throwOnError();
+  const { data: projects } = await admin
+    .from("projects")
+    .select("id, name")
+    .eq("user_id", userId)
+    .throwOnError();
+  const idOf = (list: { id: string; name: string }[], wanted?: string) =>
+    list.find(({ name }) => name === wanted)?.id ?? null;
+  const rows = blocks.map(({ area, project, task, day, name, plan_start, plan_end }) => ({
     id: randomUUID(),
     user_id: userId,
     day,
     name,
     plan_start,
     plan_end,
-    area_id: areas.find(({ name }) => name === area)?.id ?? null,
+    area_id: idOf(areas, area),
+    project_id: idOf(projects, project),
+    task_id: idOf(tasks, task),
   }));
   await admin.from("blocks").insert(rows).throwOnError();
   await admin

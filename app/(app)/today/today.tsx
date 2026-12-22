@@ -10,9 +10,10 @@ import { duration } from "@/lib/time";
 import { useAppData } from "../app-data";
 import { useDay, useDayNow } from "../day-store";
 import { useDialogs } from "../dialogs";
-import { Loading } from "../loading-states";
+import { Loading, PartFailed } from "../loading-states";
 import { RecordingPanel } from "../recording-panels";
 import { useRecording } from "../use-recording";
+import { TasksToPlan } from "./tasks-to-plan";
 import { TimeLeft } from "./time-left";
 import { Timeline } from "./timeline";
 import { ToFillIn } from "./to-fill-in";
@@ -102,20 +103,7 @@ export function Today() {
       </header>
 
       {status === "loading" && <Loading />}
-      {status === "failed" && (
-        <section className={`hf-panel ${styles.failed}`} role="alert">
-          <div>
-            <h2 className="hf-h2">We could not load this day</h2>
-            <p className="hf-small">
-              Your connection may be down, or something went wrong on our side.
-              Everything you saved is safe.
-            </p>
-          </div>
-          <button type="button" className="hf-btn hf-btn-main" onClick={retry}>
-            Try again
-          </button>
-        </section>
-      )}
+      {status === "failed" && <PartFailed what="this day" onRetry={retry} />}
       {isLoaded && (
         <>
           {isToday && (
@@ -188,9 +176,10 @@ export function Today() {
                 )}
               </Timeline>
             </section>
-            <aside className={styles.aside} aria-label="Recording and what to fill in">
+            <aside className={styles.aside} aria-label="Recording, what to fill in and what to plan">
               <RecordingPanel isLarge />
               <ToFillIn day={day} entries={entries} gaps={gaps} dayNow={dayNow} />
+              <TasksToPlan day={day} dayNow={dayNow} />
             </aside>
           </div>
         </>

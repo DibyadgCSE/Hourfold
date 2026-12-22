@@ -1,7 +1,7 @@
 import { focusPageTitle } from "@/components/focus";
 import type { Box } from "@/lib/day-view";
 import { toClock } from "@/lib/time";
-import { useAppData } from "../app-data";
+import { useLabel } from "../use-label";
 import styles from "./today.module.css";
 
 /** This late, or this early, still counts as on time in the drawing. */
@@ -28,12 +28,11 @@ export function TimelineBox({
   button: React.ComponentProps<"button">;
   answers: React.ReactNode;
 }) {
-  const { allAreas } = useAppData();
+  const labelOf = useLabel();
   const { block, parts } = box.entry;
   const isPlan = box.kind === "plan";
   const wasPlanned = block.plan_start !== null;
-  const area = allAreas.find(({ id }) => id === block.area_id)?.name;
-  const label = area ?? (wasPlanned ? "" : "Unplanned");
+  const label = labelOf(block) ?? (wasPlanned ? "" : "Unplanned");
   const length = box.end - box.start;
   const height = Math.max(box.isLive ? 24 : 15, (length * hourHeight) / 60 - 3);
 

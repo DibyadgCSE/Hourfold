@@ -2,20 +2,24 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
+import { flushSync } from "react-dom";
 import { Dialog } from "@/components/dialog";
 import { Field } from "@/components/field";
 import { now } from "@/lib/clock";
 import { dayWord, isDay, type Day } from "@/lib/dates";
 import { freeHour, type Span } from "@/lib/day-plan";
+import { entriesOn } from "@/lib/day-view";
 import { deviceTimeZone, momentsBetween } from "@/lib/moments";
+import { dueWords, tasksToPlan } from "@/lib/projects";
 import { duration, toClock } from "@/lib/time";
 import { useAppData } from "./app-data";
 import { useDay, useDayStore } from "./day-store";
 import {
-  AreaField,
   END_FIRST,
   FormButtons,
   FormFailure,
+  LabelField,
+  noLabel,
   NOT_YET,
   readPlan,
   readTimes,
@@ -25,6 +29,7 @@ import {
   type TimeProblem,
   type Times,
 } from "./form-fields";
+import styles from "./form-fields.module.css";
 import { newRecording, useRecording } from "./use-recording";
 
 export type AddMode = "plan" | "now" | "did";
@@ -40,20 +45,21 @@ export function AddDialog({
   start,
   onClose,
 }: {
-  start: { day: Day; mode?: AddMode; time?: Span };
+  start: { day: Day; mode?: AddMode; time?: Span; taskId?: string };
   onClose: () => void;
 }) {
   const router = useRouter();
   const path = usePathname();
   const { profile } = useAppData();
-  const { save, saveForm } = useDayStore();
+  const { rows, save, saveForm } = useDayStore();
   const recording = useRecording();
   // Made once, so trying again after a lost answer cannot add it twice.
   const [id] = useState(() => crypto.randomUUID());
   const [recordingId] = useState(() => crypto.randomUUID());
   const [mode, setMode] = useState(start.mode ?? "plan");
   const [name, setName] = useState("");
-  const [areaId, setAreaId] = useState("");
+  const [label, setLabel] = useState(noLabel);
+  const [taskId, setTaskId] = useState(start.taskId ?? null);
   const [dayField, setDayField] = useState<string>(start.day);
   // Null until the person picks a time. Until then the form suggests one.
   const [picked, setPicked] = useState<Times | null>(
@@ -65,6 +71,15 @@ export function AddDialog({
   const day = isDay(dayField) ? dayField : start.day;
   const { entries, dayNow } = useDay(day);
   const { today, minute } = dayNow;
+  const task = taskId ? rows.tasks[taskId] : undefined;
+  const suggestions = task ? [] : tasksToPlan(rows, dayNow).slice(0, 3);
+
+  function pick(taskId: string) {
+    calm();
+    // The list goes away, so the focus needs a new place.
+    flushSync(() => setTaskId(taskId));
+    form.current?.closest("dialog")?.querySelector("h2")?.focus();
+  }
 
   function suggested(): Span {
     if (mode === "did") {
@@ -95,14 +110,32 @@ export function AddDialog({
 
   function submit() {
     const found: Partial<Problems> = {};
-    const typed = name.trim();
+    const typed = task?.name ?? name.trim();
     if (!typed) found.name = "Give it a name.";
-    const block = { id, name: typed, area_id: areaId || null };
+    const block = {
+      id,
+      name: typed,
+      ...(task ? { project_id: task.project_id, area_id: null, task_id: task.id } : label),
+    };
 
     if (mode === "now") {
       if (found.name) return refuse(found);
+      // A task that is planned for today starts in the block it already has.
+      const plan =
+        task &&
+        entriesOn(rows, today, dayNow).find(
+          (entry) =>
+            entry.block.task_id === task.id &&
+            entry.plan &&
+            !entry.recordings.length &&
+            !entry.block.skipped,
+        )?.block;
       const start = () =>
-        recording.starting({ ...block, day: today, ...noPlan }, typed, recordingId);
+        recording.starting(
+          plan ? { id: plan.id } : { ...block, day: today, ...noPlan },
+          plan?.name ?? typed,
+          recordingId,
+        );
       if (recording.isFromEarlierDay) {
         return recording.afterOldTimer(() => void save(start()));
       }
@@ -154,7 +187,10 @@ export function AddDialog({
   const isSwitching = mode === "now" && recording.running !== null;
 
   return (
-    <Dialog title={isSwitching ? "Switch to" : "Add to your day"} onClose={onClose}>
+    <Dialog
+      title={task?.name ?? (isSwitching ? "Switch to" : "Add to your day")}
+      onClose={onClose}
+    >
       <form
         ref={form}
         noValidate
@@ -164,6 +200,11 @@ export function AddDialog({
           void submit();
         }}
       >
+        {task && (
+          <p className={`hf-small ${styles.about}`}>
+            {rows.projects[task.project_id]?.name}, {dueWords(task)}
+          </p>
+        )}
         <div className="hf-seg" role="group" aria-label="When">
           {modes.map((option) => (
             <button
@@ -176,16 +217,38 @@ export function AddDialog({
             </button>
           ))}
         </div>
-        <Field
-          label="What"
-          placeholder="Type a name"
-          autoComplete="off"
-          maxLength={200}
-          value={name}
-          error={problems.name}
-          onChange={({ target }) => setName(target.value)}
-        />
-        <AreaField areaId={areaId} onChange={setAreaId} />
+        {!task && (
+          <>
+            <Field
+              label="What"
+              placeholder={suggestions.length ? "Type a name, or pick a task" : "Type a name"}
+              autoComplete="off"
+              maxLength={200}
+              value={name}
+              error={problems.name}
+              onChange={({ target }) => setName(target.value)}
+            />
+            {suggestions.length > 0 && (
+              <div>
+                <h3 className={styles.pickTitle}>Tasks from your projects</h3>
+                {suggestions.map(({ task, project }) => (
+                  <button
+                    key={task.id}
+                    type="button"
+                    className={styles.pick}
+                    onClick={() => pick(task.id)}
+                  >
+                    <b>{task.name}</b>{" "}
+                    <span className="hf-small">
+                      {project.name}, {dueWords(task)}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+            <LabelField label={label} onChange={setLabel} />
+          </>
+        )}
         {mode !== "now" && (
           <>
             <Field

@@ -29,6 +29,13 @@ export function addDays(day: Day, count: number): Day {
   return date.toISOString().slice(0, 10);
 }
 
+/** How many days `to` comes after `from`. */
+export const daysBetween = (from: Day, to: Day) =>
+  Math.round((asUtc(to).getTime() - asUtc(from).getTime()) / 86_400_000);
+
+/** "Mon" */
+export const weekday = (day: Day) => format(day, { weekday: "short" });
+
 /** The first day of the week that holds `day`. 0 is Sunday, 1 is Monday. */
 export function startOfWeek(day: Day, weekStartsOn: number): Day {
   return addDays(day, -((asUtc(day).getUTCDay() - weekStartsOn + 7) % 7));

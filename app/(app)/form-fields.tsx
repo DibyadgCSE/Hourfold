@@ -5,7 +5,10 @@ import { flushSync } from "react-dom";
 import { Field } from "@/components/field";
 import { MINUTES_IN_DAY, fromClock, fromEndClock, toField } from "@/lib/time";
 import type { Span } from "@/lib/day-plan";
+import type { BlockRow } from "@/lib/day-rows";
+import { projectOf } from "@/lib/projects";
 import { useAppData } from "./app-data";
+import { useDayStore } from "./day-store";
 import styles from "./form-fields.module.css";
 
 /** What the two time fields hold, and the length to keep when one moves. */
@@ -32,6 +35,8 @@ export function withTo(times: Times, to: string): Times {
   const length = start !== null && end !== null ? end - start : 0;
   return { ...times, to, length: length > 0 ? length : times.length };
 }
+
+export const noLabel: Label = { project_id: null, area_id: null };
 
 export const END_FIRST = "The end needs to be after the start.";
 export const NOT_YET = "That time has not happened yet.";
@@ -115,29 +120,64 @@ export function TimeRow({
   );
 }
 
-export function AreaField({
-  areaId,
+/** The project or the area that time is spent on. Never both. */
+export type Label = Pick<BlockRow, "project_id" | "area_id">;
+
+export function LabelField({
+  label,
   onChange,
 }: {
-  areaId: string;
-  onChange: (areaId: string) => void;
+  label: Label;
+  onChange: (label: Label) => void;
 }) {
   const { areas, allAreas } = useAppData();
+  const { rows } = useDayStore();
   const id = useId();
-  // A block keeps an area that was removed later, until another is chosen.
+  // A block keeps a finished project or a removed area until another is chosen.
+  const projects = Object.values(rows.projects)
+    .filter(
+      (project) =>
+        !project.deleted_at && (!project.finished_at || project.id === label.project_id),
+    )
+    .sort((a, b) => a.name.localeCompare(b.name));
   const removed = allAreas.find(
-    (area) => area.id === areaId && area.archived_at !== null,
+    (area) => area.id === label.area_id && area.archived_at !== null,
   );
+  const options = [...areas, ...(removed ? [removed] : [])].map(({ id, name }) => (
+    <option key={id} value={`area ${id}`}>
+      {name}
+    </option>
+  ));
+  const value = projectOf(rows, label)
+    ? `project ${label.project_id}`
+    : label.area_id
+      ? `area ${label.area_id}`
+      : "";
   return (
     <div className="hf-field">
-      <label htmlFor={id}>Area</label>
-      <select id={id} value={areaId} onChange={({ target }) => onChange(target.value)}>
+      <label htmlFor={id}>Project or area</label>
+      <select
+        id={id}
+        value={value}
+        onChange={({ target }) => {
+          const [kind, id = null] = target.value.split(" ");
+          onChange({
+            project_id: kind === "project" ? id : null,
+            area_id: kind === "area" ? id : null,
+          });
+        }}
+      >
         <option value="">No label</option>
-        {[...areas, ...(removed ? [removed] : [])].map(({ id, name }) => (
-          <option key={id} value={id}>
-            {name}
-          </option>
-        ))}
+        {projects.length > 0 && (
+          <optgroup label="Projects">
+            {projects.map(({ id, name }) => (
+              <option key={id} value={`project ${id}`}>
+                {name}
+              </option>
+            ))}
+          </optgroup>
+        )}
+        {options.length > 0 && <optgroup label="Areas">{options}</optgroup>}
       </select>
     </div>
   );
