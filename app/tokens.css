@@ -1,0 +1,187 @@
+/* From the Hourfold design guide. Type is in rem, so it follows the text size
+   people set in their browser. */
+:root {
+  --bg: #f7f4ee;
+  --card: #fdfbf7;
+  --field: #ffffff;
+  --raised: #efe9df;
+  --ink: #1f1b16;
+  --ink-2: #5e554a;
+  --ink-3: #6b6256;
+  --blue: #2747a3;
+  --blue-deep: #1b3480;
+  --blue-pale: #d5dcf0;
+  --blue-mid: #a9b8e3;
+  --on-blue-2: #dbe2f6;
+  --sand: #e6ddce;
+  --sand-deep: #d9cdb8;
+  --over-plan: #d9a893;
+  --brick: #8f3b1b;
+  --alert-bg: #f8e9e2;
+  --alert-line: #d9a893;
+  --alert-ink: #74290f;
+  --dash: #8a8073;
+  --hairline: rgba(31, 27, 22, 0.09);
+  --line-button: rgba(31, 27, 22, 0.16);
+  --axis: #cfc6b7;
+  --track: #e3dccf;
+  --on-dark: #f3eee5;
+  --link-on-dark: #c9d4f5;
+  --logo-fold: #8399dc;
+  --shadow-selected:
+    0 0 0 1px rgba(31, 27, 22, 0.09), 0 1px 2px rgba(31, 27, 22, 0.08);
+}
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --radius-bar: 3px;
+  --radius-fill: 4px;
+  --radius-check: 5px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --control: 40px;
+  --control-small: 32px;
+  --touch: 44px;
+  --field-height: 46px;
+  --control-form: 48px;
+  --control-large: 52px;
+  --hour: 80px;
+  --menu-width: 224px;
+  --side-width: 312px;
+  --page-max: 1240px;
+  --dialog-width: 480px;
+  --font-sans: "Instrument Sans Variable", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+.landing-title {
+  font-family: var(--font-sans);
+  font-size: 4rem;
+  line-height: 4.1875rem;
+  font-weight: 500;
+}
+.landing-section {
+  font-family: var(--font-sans);
+  font-size: 2rem;
+  line-height: 2.5rem;
+  font-weight: 500;
+}
+.landing-lead {
+  font-family: var(--font-sans);
+  font-size: 1.1875rem;
+  line-height: 1.75rem;
+  font-weight: 400;
+}
+.finding {
+  font-family: var(--font-sans);
+  font-size: 2rem;
+  line-height: 2.5rem;
+  font-weight: 500;
+}
+.page-title {
+  font-family: var(--font-sans);
+  font-size: 1.75rem;
+  line-height: 2.25rem;
+  font-weight: 500;
+}
+.dialog-title {
+  font-family: var(--font-sans);
+  font-size: 1.25rem;
+  line-height: 1.75rem;
+  font-weight: 500;
+}
+.project-name {
+  font-family: var(--font-sans);
+  font-size: 1.0625rem;
+  line-height: 1.375rem;
+  font-weight: 500;
+}
+.section-title {
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.5rem;
+  font-weight: 600;
+}
+.field-text {
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.375rem;
+  font-weight: 400;
+}
+.body {
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  line-height: 1.375rem;
+  font-weight: 400;
+}
+.body-strong {
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  line-height: 1.375rem;
+  font-weight: 500;
+}
+.block-name {
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 500;
+}
+.small {
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  font-weight: 400;
+}
+.field-label {
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+  font-weight: 500;
+}
+.tab-label {
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 400;
+}
+.timer-large {
+  font-family: var(--font-mono);
+  font-size: 2.375rem;
+  line-height: 2.875rem;
+  font-weight: 500;
+}
+.timer {
+  font-family: var(--font-mono);
+  font-size: 1.75rem;
+  line-height: 2.25rem;
+  font-weight: 500;
+}
+.stat {
+  font-family: var(--font-mono);
+  font-size: 1.5rem;
+  line-height: 2rem;
+  font-weight: 500;
+}
+.figure {
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 400;
+}
+.time {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  font-weight: 400;
+}
+.time-small {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1.125rem;
+  font-weight: 400;
+}
