@@ -31,6 +31,7 @@ test("a day compares the plan with what happened", async ({ page }) => {
   );
   await expect(main(page)).toContainText("Planned so far2h");
   await expect(main(page)).toContainText("Recorded2h 20m");
+  await expect(main(page)).toContainText("Plan done75%1h 30m of 2h planned");
   await expect(main(page)).toContainText("Unplanned30mpart of recorded");
   await expect(main(page).getByText("20m more", { exact: true })).toHaveCount(2);
   await expect(main(page)).toContainText("Planned 1h, did 1h 20m");

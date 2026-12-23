@@ -10,7 +10,7 @@ import { useDayStore } from "../day-store";
 import { useDialogs } from "../dialogs";
 import { TASK_DRAG, TASK_LENGTH, usePlanTask } from "../use-plan-task";
 import { useRecording } from "../use-recording";
-import { PlanAnswers, TimelineBox } from "./timeline-box";
+import { DidIt, PlanAnswers, TimelineBox } from "./timeline-box";
 import styles from "./today.module.css";
 
 const HOUR_HEIGHT = 80;
@@ -261,6 +261,12 @@ export function Timeline({
                     onChange={open}
                     onSkip={() => skip(block)}
                   />
+                )
+              }
+              shortAnswer={
+                isAsking &&
+                plan && (
+                  <DidIt name={block.name} onDid={() => didAsPlanned(block, plan)} />
                 )
               }
             />

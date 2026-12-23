@@ -190,16 +190,26 @@ function Totals({
   isGoingOn: boolean;
   today: Day;
 }) {
-  const { planned, recorded, unplanned, notRecorded, fillIn } = report;
-  const total = (name: string, minutes: number, more?: React.ReactNode) => (
+  const { planned, recorded, unplanned, notRecorded, fillIn, progress } = report;
+  const total = (name: string, figure: number | string, more?: React.ReactNode) => (
     <div>
       <div className="hf-small">{name}</div>
-      <div className="hf-stat hf-mono">{duration(minutes)}</div>
+      <div className="hf-stat hf-mono">
+        {typeof figure === "number" ? duration(figure) : figure}
+      </div>
       {more}
     </div>
   );
   return (
     <div className="hf-stats">
+      {progress.planned > 0 &&
+        total(
+          "Plan done",
+          `${progress.percent}%`,
+          <div className="hf-small">
+            {duration(progress.done)} of {duration(progress.planned)} planned
+          </div>,
+        )}
       {total(isGoingOn ? "Planned so far" : "Planned", planned)}
       {total("Recorded", recorded)}
       {total(

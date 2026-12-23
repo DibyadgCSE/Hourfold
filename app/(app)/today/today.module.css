@@ -8,6 +8,51 @@
 [data-offline-notice] ~ .strip {
   position: static;
 }
+.left {
+  flex: 1 1 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 16px;
+}
+.left :global(.hf-daybar) {
+  grid-column: 1 / -1;
+  padding: 0;
+}
+.meters {
+  flex: 1 1 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  margin-right: 16px;
+}
+/* What people open the app for, so it is a little larger than the time left. */
+.meters :global(.hf-left-main) {
+  font-size: 1.125rem;
+  line-height: 1.5rem;
+}
+/* The dashed outline is the plan, and the colour in it is what was done. */
+.meter {
+  height: 14px;
+  margin-top: 6px;
+  border-radius: 5px;
+  background: var(--raised);
+}
+.meter u {
+  display: block;
+  height: 100%;
+  min-width: 10px;
+  padding: 1.5px;
+  border: 1.5px dashed var(--dash);
+  border-radius: 5px;
+  background: var(--card);
+}
+.meter i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--blue);
+}
 .columns {
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--side-width);
@@ -47,6 +92,18 @@
   right: 10.5px;
   display: flex;
   gap: 8px;
+}
+/* On a short block, one answer fits beside the name. */
+.answer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 6px;
+  display: flex;
+  align-items: center;
+}
+.answer button {
+  height: 28px;
 }
 .did {
   color: var(--blue);
@@ -122,6 +179,21 @@
   }
 }
 @media (max-width: 820px) {
+  .left,
+  .meters {
+    flex: 0 0 100%;
+  }
+  .left {
+    gap: 2px 12px;
+  }
+  .meters {
+    gap: 12px;
+    margin-right: 0;
+  }
+  .meter {
+    height: 12px;
+    margin-top: 4px;
+  }
   /* The timer is above the tabs, and the timeline asks what to fill in. */
   .aside,
   .onWide {

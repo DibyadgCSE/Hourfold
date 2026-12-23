@@ -105,6 +105,20 @@ describe("reportOn", () => {
     expect(report(stopped, { time: "14:30" }).planned).toBe(120);
   });
 
+  it("says how much of the plan was done, without the days to come", () => {
+    const told = [
+      { name: "a", plan: "09:00-10:00", did: "09:00-10:30", day: YESTERDAY },
+      { name: "b", plan: "21:00-22:00" },
+      { name: "c", plan: "09:00-10:00", day: "2026-12-23" },
+    ];
+    const days = [YESTERDAY, DAY, "2026-12-23"];
+    expect(report(told, { days }).progress).toMatchObject({
+      planned: 120,
+      done: 60,
+      percent: 50,
+    });
+  });
+
   it("splits time over midnight between the days", () => {
     const told = [
       {

@@ -111,11 +111,31 @@ test("a plan that is over asks what happened", async ({ page }) => {
   await dialog.getByLabel("to", { exact: true }).last().fill("12:20");
   await dialog.getByRole("button", { name: "Save changes" }).click();
   await expect(block(page, "Mail").first()).toHaveAccessibleName(/done, 1h 15m, 15m over$/);
-  await expect(page.getByText("3h planned, 2h 15m")).toBeVisible();
+  // Walk was skipped, and the extra time on Mail does not make up for it.
+  await expect(page.getByText("2 of 3 blocks done")).toBeVisible();
+  const meters = page.getByRole("region", { name: "Planned and done" });
+  await expect(meters).toContainText("3h plannedof your 14h day");
+  await expect(meters).toContainText("2h done66% of your plan");
   expect(await savedRecordings(person.id)).toEqual([
     "Read 09:00:00-10:00:00",
     "Mail 11:05:00-12:20:00",
   ]);
+});
+
+test("a short plan that is over can be answered in one press", async ({ page }) => {
+  await planBlocks(person.id, [
+    { ...reading, plan_start: 540, plan_end: 570 },
+    { ...reading, name: "Walk", plan_start: 960, plan_end: 990 },
+  ]);
+  await openToday(page, person);
+  const meters = page.getByRole("region", { name: "Planned and done" });
+  await expect(meters).toContainText("0m done0% of your plan");
+  await expect(page.getByRole("button", { name: "Did it, Walk" })).toBeHidden();
+  await page.getByRole("button", { name: "Did it, Read" }).click();
+  await expect(block(page, "Read")).toHaveAccessibleName(/done, 30m$/);
+  await expect(meters).toContainText("30m done50% of your plan");
+  await page.getByRole("link", { name: "Next day" }).click();
+  await expect(meters).toBeHidden();
 });
 
 test("gaps can be filled in or left blank", async ({ page }) => {
