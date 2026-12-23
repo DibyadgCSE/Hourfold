@@ -6,6 +6,7 @@ import { useEffect, useRef } from "react";
 import { Icon } from "@/components/icon";
 import { addDays, isDay, longDay, shortDay, type Day } from "@/lib/dates";
 import { gapsOn, plansAhead } from "@/lib/day-view";
+import { progressOf } from "@/lib/progress";
 import { duration } from "@/lib/time";
 import { useAppData } from "../app-data";
 import { useDay, useDayNow } from "../day-store";
@@ -13,8 +14,8 @@ import { useDialogs } from "../dialogs";
 import { Loading, PartFailed } from "../loading-states";
 import { RecordingPanel } from "../recording-panels";
 import { useRecording } from "../use-recording";
+import { DayStrip } from "./day-strip";
 import { TasksToPlan } from "./tasks-to-plan";
-import { TimeLeft } from "./time-left";
 import { Timeline } from "./timeline";
 import { ToFillIn } from "./to-fill-in";
 import styles from "./today.module.css";
@@ -29,13 +30,17 @@ export function Today() {
   const openDialog = useDialogs();
   const { running, afterOldTimer } = useRecording();
 
-  const planned = entries.reduce(
-    (sum, { plan }) => sum + (plan ? plan.end - plan.start : 0),
-    0,
+  const progress = progressOf(entries);
+  const unplanned = Math.round(
+    entries
+      .filter(({ block }) => block.plan_start === null)
+      .reduce((sum, { parts }) => sum + parts.reduce((n, p) => n + p.minutes, 0), 0),
   );
-  const recorded = Math.round(
-    entries.reduce((sum, { parts }) => sum + parts.reduce((n, p) => n + p.minutes, 0), 0),
-  );
+  const summary = [
+    progress.blocks > 0 &&
+      `${progress.finished} of ${progress.blocks} ${progress.blocks === 1 ? "block" : "blocks"} done`,
+    unplanned > 0 && `${duration(unplanned)} unplanned`,
+  ].filter(Boolean);
   const gaps = gapsOn(day, entries, blanks, profile.day_end, dayNow);
   const isLoaded = status === "loaded";
   useOpenAtNow(isLoaded ? day : null, isToday);
@@ -52,15 +57,7 @@ export function Today() {
           </h1>
           {isLoaded && (
             <p className="hf-small">
-              {entries.length ? (
-                <>
-                  {duration(planned)} planned, {duration(recorded)}{" "}
-                  <span className={styles.onPc}>recorded</span>
-                  <span className={styles.onPhone}>done</span>
-                </>
-              ) : (
-                "Nothing planned yet"
-              )}
+              {summary.length ? summary.join(", ") : "Nothing planned yet"}
             </p>
           )}
         </div>
@@ -106,13 +103,12 @@ export function Today() {
       {status === "failed" && <PartFailed what="this day" onRetry={retry} />}
       {isLoaded && (
         <>
-          {isToday && (
-            <TimeLeft
-              now={dayNow.minute}
-              day={{ start: profile.day_start, end: profile.day_end }}
-              plans={plansAhead(entries)}
-            />
-          )}
+          <DayStrip
+            now={isToday ? dayNow.minute : null}
+            day={{ start: profile.day_start, end: profile.day_end }}
+            plans={plansAhead(entries)}
+            progress={progress}
+          />
           <div className={styles.columns}>
             <section className={`hf-panel ${styles.sheet}`} aria-label="Your day">
               <svg

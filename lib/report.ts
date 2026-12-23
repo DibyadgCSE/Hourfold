@@ -2,10 +2,9 @@ import type { Day } from "./dates";
 import type { BlockRow, Rows } from "./day-rows";
 import type { Span } from "./day-plan";
 import { entriesOn, gapsOn, isUnanswered, type DayNow, type Entry } from "./day-view";
+import { AS_PLANNED, progressOf, type Progress } from "./progress";
 import { duration } from "./time";
 
-/** Closer to the plan than this counts as following it. */
-const AS_PLANNED = 3;
 /** Smaller changes to one block are not worth telling. */
 const WORTH_TELLING = 5;
 const MOST_CHANGES = 5;
@@ -42,6 +41,8 @@ export type Report = {
   /** The part of the recorded time that was not planned. */
   unplanned: number;
   notRecorded: number;
+  /** How much of the plan was done, on the days up to today. */
+  progress: Progress;
   /** The first day with time to fill in. */
   fillIn: Day | null;
   rows: ReportRow[];
@@ -131,6 +132,9 @@ export function reportOn({
     recorded: add(compared.map(({ recorded }) => recorded)),
     unplanned: Math.round(unplanned),
     notRecorded: add(toFillIn.map(({ minutes }) => minutes)),
+    progress: progressOf(
+      byDay.flatMap(({ day, entries }) => (day > now.today ? [] : entries)),
+    ),
     fillIn: toFillIn.find(({ minutes }) => minutes)?.day ?? null,
     rows: compared.map(({ isFromPlan, ...row }) => ({
       ...row,

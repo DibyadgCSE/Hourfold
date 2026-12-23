@@ -8,6 +8,8 @@ import styles from "./today.module.css";
 const ON_TIME = 5;
 /** The room for two lines and a row of buttons. */
 const ROOM_FOR_ANSWERS = 72;
+/** The room for one small button beside the name. */
+const ROOM_FOR_ONE = 32;
 
 /** One rectangle on the timeline. All of it is a button that opens the block. */
 export function TimelineBox({
@@ -18,6 +20,7 @@ export function TimelineBox({
   style,
   button,
   answers,
+  shortAnswer,
 }: {
   box: Box;
   /** Differs from the box while it is dragged. */
@@ -27,6 +30,8 @@ export function TimelineBox({
   style: React.CSSProperties;
   button: React.ComponentProps<"button">;
   answers: React.ReactNode;
+  /** For a block without the room for all answers. */
+  shortAnswer: React.ReactNode;
 }) {
   const labelOf = useLabel();
   const { block, parts } = box.entry;
@@ -37,6 +42,7 @@ export function TimelineBox({
   const height = Math.max(box.isLive ? 24 : 15, (length * hourHeight) / 60 - 3);
 
   const showsAnswers = Boolean(answers) && height >= ROOM_FOR_ANSWERS;
+  const showsOne = Boolean(shortAnswer) && !showsAnswers && height >= ROOM_FOR_ONE;
   const isTiny = height < 22;
   const lineHeight = isTiny ? 15 : 20;
   const outline = isPlan ? 1.5 : 0;
@@ -60,7 +66,7 @@ export function TimelineBox({
         <b>{block.name}</b>
         {label && <span className="hf-small">{label}</span>}
         <span className={`hf-mono hf-end ${box.isOver ? "hf-over" : ""}`}>
-          {isDragged && height < 48 ? toClock(start) : box.note}
+          {isDragged && height < 48 ? toClock(start) : showsOne ? "" : box.note}
         </span>
       </div>
       {isPlan && height >= 48 && !showsAnswers && (
@@ -161,7 +167,27 @@ export function TimelineBox({
           {answers}
         </div>
       )}
+      {showsOne && <div className={styles.answer}>{shortAnswer}</div>}
     </div>
+  );
+}
+
+/** The answers leave the page once given, so the focus needs a new place. */
+const answer = (action: () => void) => () => {
+  action();
+  focusPageTitle();
+};
+
+export function DidIt({ name, onDid }: { name: string; onDid: () => void }) {
+  return (
+    <button
+      type="button"
+      className={`hf-btn hf-btn-small ${styles.did}`}
+      aria-label={`Did it, ${name}`}
+      onClick={answer(onDid)}
+    >
+      Did it
+    </button>
   );
 }
 
@@ -177,21 +203,9 @@ export function PlanAnswers({
   onChange: () => void;
   onSkip: () => void;
 }) {
-  // The buttons are gone after an answer, so the focus needs a new place.
-  const answer = (action: () => void) => () => {
-    action();
-    focusPageTitle();
-  };
   return (
     <>
-      <button
-        type="button"
-        className={`hf-btn hf-btn-small ${styles.did}`}
-        aria-label={`Did it, ${name}`}
-        onClick={answer(onDid)}
-      >
-        Did it
-      </button>
+      <DidIt name={name} onDid={onDid} />
       <button
         type="button"
         className="hf-btn hf-btn-small"
