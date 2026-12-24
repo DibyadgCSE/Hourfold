@@ -11,6 +11,19 @@ const ROOM_FOR_ANSWERS = 72;
 /** The room for one small button beside the name. */
 const ROOM_FOR_ONE = 32;
 
+/** The room for a second line, with the times. */
+const ROOM_FOR_TIMES = 48;
+
+const heightOf = (box: Box, hourHeight: number) =>
+  Math.max(box.isLive ? 24 : 15, ((box.end - box.start) * hourHeight) / 60 - 3);
+
+/** How far down the words of a block reach, so that a gap can stay clear of them. */
+export function wordsHeight(box: Box, hourHeight: number) {
+  const height = heightOf(box, hourHeight);
+  if (height < 44) return height;
+  return box.kind === "plan" && height >= ROOM_FOR_TIMES ? 48 : 28;
+}
+
 /** One rectangle on the timeline. All of it is a button that opens the block. */
 export function TimelineBox({
   box,
@@ -21,6 +34,7 @@ export function TimelineBox({
   button,
   answers,
   shortAnswer,
+  fillIn,
 }: {
   box: Box;
   /** Differs from the box while it is dragged. */
@@ -32,6 +46,8 @@ export function TimelineBox({
   answers: React.ReactNode;
   /** For a block without the room for all answers. */
   shortAnswer: React.ReactNode;
+  /** For a gap inside the plan without room for its own words. */
+  fillIn?: React.ReactNode;
 }) {
   const labelOf = useLabel();
   const { block, parts } = box.entry;
@@ -39,10 +55,11 @@ export function TimelineBox({
   const wasPlanned = block.plan_start !== null;
   const label = labelOf(block) ?? (wasPlanned ? "" : "Unplanned");
   const length = box.end - box.start;
-  const height = Math.max(box.isLive ? 24 : 15, (length * hourHeight) / 60 - 3);
+  const height = heightOf(box, hourHeight);
 
   const showsAnswers = Boolean(answers) && height >= ROOM_FOR_ANSWERS;
   const showsOne = Boolean(shortAnswer) && !showsAnswers && height >= ROOM_FOR_ONE;
+  const showsTimes = isPlan && height >= ROOM_FOR_TIMES && !showsAnswers;
   const isTiny = height < 22;
   const lineHeight = isTiny ? 15 : 20;
   const outline = isPlan ? 1.5 : 0;
@@ -66,11 +83,16 @@ export function TimelineBox({
         <b>{block.name}</b>
         {label && <span className="hf-small">{label}</span>}
         <span className={`hf-mono hf-end ${box.isOver ? "hf-over" : ""}`}>
-          {isDragged && height < 48 ? toClock(start) : showsOne ? "" : box.note}
+          {isDragged && height < ROOM_FOR_TIMES
+            ? toClock(start)
+            : showsOne || (fillIn && !showsTimes)
+              ? ""
+              : box.note}
         </span>
+        {fillIn && !showsTimes && <span className={styles.fillInRoom} />}
       </div>
-      {isPlan && height >= 48 && !showsAnswers && (
-        <div className="hf-mono hf-block-times">
+      {showsTimes && (
+        <div className={`hf-mono hf-block-times ${fillIn ? styles.besideFillIn : ""}`}>
           {toClock(start)}–{toClock(start + length)}
           {did}
         </div>
@@ -168,6 +190,14 @@ export function TimelineBox({
         </div>
       )}
       {showsOne && <div className={styles.answer}>{shortAnswer}</div>}
+      {fillIn && (
+        <div
+          className={styles.fillIn}
+          style={{ top: showsTimes ? top + lineHeight : top, height: lineHeight }}
+        >
+          {fillIn}
+        </div>
+      )}
     </div>
   );
 }

@@ -105,6 +105,24 @@
 .answer button {
   height: 28px;
 }
+/* In a plan too short for a gap's own words, at the end of the last line. */
+.fillIn {
+  position: absolute;
+  right: 10.5px;
+  display: flex;
+}
+.fillIn button {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--blue);
+}
+.fillInRoom {
+  flex: none;
+  width: 3rem;
+}
+.besideFillIn {
+  margin-right: 3.5rem;
+}
 .did {
   color: var(--blue);
 }

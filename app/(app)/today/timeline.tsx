@@ -10,12 +10,15 @@ import { useDayStore } from "../day-store";
 import { useDialogs } from "../dialogs";
 import { TASK_DRAG, TASK_LENGTH, usePlanTask } from "../use-plan-task";
 import { useRecording } from "../use-recording";
-import { DidIt, PlanAnswers, TimelineBox } from "./timeline-box";
+import { DidIt, PlanAnswers, TimelineBox, wordsHeight } from "./timeline-box";
 import styles from "./today.module.css";
 
 const HOUR_HEIGHT = 80;
 /** Mouse movement below this is a click. */
 const DRAG_FROM = 4;
+
+/** The least height for the one line of words in a gap. */
+const GAP_WORDS = 20;
 
 type Drag = { key: string; start: number };
 
@@ -102,6 +105,42 @@ function useDragging(minuteAt: (clientY: number) => number, limits: Span) {
   return { drag, handlers, endedDrag };
 }
 
+/** The tallest part of a stretch that none of the others cover. */
+function clearPart(whole: Span, others: Span[]): Span {
+  let best = { start: whole.start, end: whole.start };
+  let from = whole.start;
+  const edge = { start: whole.end, end: whole.end };
+  for (const { start, end } of [...others, edge].sort((a, b) => a.start - b.start)) {
+    const to = Math.min(start, whole.end);
+    if (to - from > best.end - best.start) best = { start: from, end: to };
+    from = Math.max(from, end);
+  }
+  return best;
+}
+
+/**
+ * A gap can lie inside a plan that was done later, or only partly. Its words go
+ * where the plan has none. Without room for that, the plan it is `inside` shows a
+ * small "Fill in" of its own.
+ */
+function placeGaps(gaps: Span[], boxes: Box[], y: (minute: number) => number) {
+  const words = boxes.map((box) => ({
+    start: y(box.start),
+    end: y(box.start) + 1 + wordsHeight(box, HOUR_HEIGHT),
+  }));
+  return gaps.map((gap) => {
+    const whole = { start: y(gap.start), end: y(gap.end) };
+    const clear = clearPart(whole, words);
+    if (clear.end - clear.start >= GAP_WORDS) {
+      return { ...gap, top: clear.start, bottom: clear.end, inside: null };
+    }
+    const inside = boxes.find(
+      (box) => box.kind === "plan" && box.start < gap.end && box.end > gap.start,
+    );
+    return { ...gap, top: whole.start, bottom: whole.end, inside: inside ?? null };
+  });
+}
+
 /** Lets a task land on the day, and shows where it would. */
 function useTaskDrop(startAt: (clientY: number) => number, day: Day) {
   const planTask = usePlanTask();
@@ -178,7 +217,7 @@ export function Timeline({
   // In time order, so Tab moves through the day from morning to evening.
   const inOrder = [
     ...boxes.map((box) => ({ start: box.start, box, gap: null })),
-    ...gaps.map((gap) => ({ start: gap.start, box: null, gap })),
+    ...placeGaps(gaps, boxes, y).map((gap) => ({ start: gap.start, box: null, gap })),
   ].sort((a, b) => a.start - b.start);
 
   return (
@@ -204,6 +243,7 @@ export function Timeline({
       >
         {inOrder.map(({ box, gap }) => {
           if (gap) {
+            if (gap.inside) return null;
             const length = duration(gap.end - gap.start);
             return (
               <button
@@ -211,8 +251,8 @@ export function Timeline({
                 type="button"
                 className="hf-gap"
                 style={{
-                  top: y(gap.start) + 1,
-                  height: Math.max(17, y(gap.end) - y(gap.start) - 3),
+                  top: gap.top + 1,
+                  height: Math.max(17, gap.bottom - gap.top - 3),
                 }}
                 onClick={() => openDialog({ kind: "gap", day, time: gap })}
               >
@@ -232,6 +272,7 @@ export function Timeline({
           const start = isDragged ? drag.start : box.start;
           const open = () => openDialog({ kind: "block", blockId: block.id });
           const isAsking = box.kind === "plan" && isUnanswered(entry, dayNow);
+          const toFill = inOrder.find(({ gap }) => gap?.inside === box)?.gap;
           // Once something is recorded, moving the plan would change history.
           const canDrag = box.kind === "plan" && !recordings.length;
           return (
@@ -267,6 +308,17 @@ export function Timeline({
                 isAsking &&
                 plan && (
                   <DidIt name={block.name} onDid={() => didAsPlanned(block, plan)} />
+                )
+              }
+              fillIn={
+                toFill && (
+                  <button
+                    type="button"
+                    aria-label={`Fill in, ${duration(toFill.end - toFill.start)} not recorded from ${toClock(toFill.start)} to ${toClock(toFill.end)}`}
+                    onClick={() => openDialog({ kind: "gap", day, time: toFill })}
+                  >
+                    Fill in
+                  </button>
                 )
               }
             />
