@@ -72,14 +72,11 @@ type Label = { key: string | null; name: string };
 export function reportOn({
   rows,
   days,
-  dayEnd,
   now,
   labelOf,
 }: {
   rows: Rows;
   days: Day[];
-  /** The end of the person's own day, in minutes after midnight. */
-  dayEnd: number;
   now: DayNow;
   labelOf: (block: BlockRow) => Label;
 }): Report {
@@ -120,7 +117,7 @@ export function reportOn({
       .filter((blank) => blank.day === day && !blank.deleted_at)
       .map(({ from_minute, to_minute }) => ({ start: from_minute, end: to_minute }));
     const open = [
-      ...gapsOn(day, entries, blanks, dayEnd, now),
+      ...gapsOn(day, entries, blanks, now),
       ...entries.flatMap((entry) => (isUnanswered(entry, now) ? [entry.plan!] : [])),
     ];
     return { day, minutes: add(open.map(({ start, end }) => end - start)) };

@@ -16,8 +16,6 @@ test("sign up, confirm on another device, set up the day", async ({ page, browse
   await phone.goto(link);
   await expect(phone.getByRole("heading", { name: "Set up your day" })).toBeVisible();
 
-  await phone.getByLabel("My day starts at").fill("07:30");
-  await phone.getByLabel("and ends at").fill("07:00");
   await phone.getByRole("button", { name: "Family" }).click();
   await phone.getByLabel("Your own area").fill("Garden");
   await phone.getByLabel("Your own area").press("Enter");
@@ -26,14 +24,10 @@ test("sign up, confirm on another device, set up the day", async ({ page, browse
     "true",
   );
   await phone.getByRole("button", { name: "Plan my first day" }).click();
-  await expect(phone.getByText("Your day needs to end after it starts.")).toBeVisible();
-
-  await phone.getByLabel("and ends at").fill("23:00");
-  await phone.getByRole("button", { name: "Plan my first day" }).click();
   await expect(phone).toHaveURL(/\/today$/);
   const timeLeft = phone.getByRole("region", { name: "Time left today" });
-  await expect(timeLeft.getByText("07:30", { exact: true })).toBeVisible();
-  await expect(timeLeft.getByText("23:00", { exact: true })).toBeVisible();
+  await expect(timeLeft.getByText("00:00", { exact: true })).toBeVisible();
+  await expect(timeLeft.getByText("24:00", { exact: true })).toBeVisible();
 
   await phone.goto("/settings");
   await expect(phone.getByRole("button", { name: /^Rename/ })).toHaveCount(4);
@@ -184,15 +178,18 @@ test("a slow answer says so and cannot be sent twice", async ({ page }) => {
 test("setup keeps the answers when saving fails", async ({ page }) => {
   const { id, email } = await createPerson({ setUp: false });
   await signIn(page, email);
-  await page.getByLabel("My day starts at").fill("06:15");
+  await page.getByRole("button", { name: "Family" }).click();
   await page.route("**/rpc/finish_setup", (route) => route.abort());
   await page.getByRole("button", { name: "Plan my first day" }).click();
   await expect(page.getByText("No connection, so this is not saved.")).toBeVisible();
-  await expect(page.getByLabel("My day starts at")).toHaveValue("06:15");
+  await expect(page.getByRole("button", { name: "Family" })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
   await page.unrouteAll();
   await page.getByRole("button", { name: "Plan my first day" }).click();
   await expect(page).toHaveURL(/\/today$/);
-  expect((await savedFor(id)).profile).toMatchObject({ day_start: 375 });
+  expect((await savedFor(id)).areas).toEqual(["Study", "Health", "Personal"]);
 });
 
 test("the link in an email opens the address it was asked for at", async ({ page }) => {

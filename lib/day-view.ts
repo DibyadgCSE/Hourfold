@@ -86,7 +86,6 @@ export function gapsOn(
   day: Day,
   entries: Entry[],
   blanks: Span[],
-  dayEnd: number,
   now: DayNow,
 ): Span[] {
   if (day > now.today) return [];
@@ -102,8 +101,7 @@ export function gapsOn(
   if (!known.length) return [];
   known.push(...blanks);
   if (day === now.today) {
-    // Up to now, but the evening after the person's day has ended is their own.
-    known.push({ start: Math.min(now.minute, dayEnd), end: now.minute });
+    known.push({ start: now.minute, end: now.minute });
   }
   known.sort((a, b) => a.start - b.start);
   const gaps: Span[] = [];

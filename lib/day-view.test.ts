@@ -142,7 +142,7 @@ describe("boxesFor", () => {
 });
 
 describe("gapsOn", () => {
-  const gaps = (told: Told[], blanks: string[] = [], dayEnd = "22:00") =>
+  const gaps = (told: Told[], blanks: string[] = [], at = now) =>
     gapsOn(
       DAY,
       dayOf(...told),
@@ -150,8 +150,7 @@ describe("gapsOn", () => {
         const [start, end] = blank.split("-").map(clock);
         return { start: start!, end: end! };
       }),
-      clock(dayEnd),
-      now,
+      at,
     ).map(({ start, end }) => [start / 60, end / 60]);
 
   it("finds time between recordings and up to now", () => {
@@ -178,11 +177,11 @@ describe("gapsOn", () => {
     ).toEqual([[14, clock("14:20") / 60]]);
   });
 
-  it("leaves blank time alone, and the evening after the day has ended", () => {
+  it("leaves blank time alone, and asks about a late evening too", () => {
     const read = { name: "Read", did: ["09:00-10:00"] };
     expect(gaps([read], ["10:00-14:20"])).toEqual([]);
-    expect(gaps([read], [], "12:00")).toEqual([[10, 12]]);
-    expect(gaps([read], [], "10:00")).toEqual([]);
+    const late = { ...now, minute: clock("23:30") };
+    expect(gaps([read], [], late)).toEqual([[10, 23.5]]);
   });
 
   it("says nothing before the first thing of the day", () => {

@@ -1,6 +1,6 @@
-import { lengthOf, timeLeft, type Span } from "@/lib/day-plan";
+import { timeLeft, type Span } from "@/lib/day-plan";
 import type { Progress } from "@/lib/progress";
-import { duration, toClock } from "@/lib/time";
+import { duration, MINUTES_IN_DAY, toClock } from "@/lib/time";
 import styles from "./today.module.css";
 
 /**
@@ -9,13 +9,11 @@ import styles from "./today.module.css";
  */
 export function DayStrip({
   now,
-  day,
   plans,
   progress,
 }: {
   /** Null on any other day than today. */
   now: number | null;
-  day: Span;
   /** Plans that still count for the time ahead. */
   plans: Span[];
   progress: Progress;
@@ -24,15 +22,14 @@ export function DayStrip({
   if (now === null && !hasPlan) return null;
   return (
     <div className={`hf-left ${styles.strip}`}>
-      {hasPlan && <Meters progress={progress} dayLength={lengthOf([day])} />}
-      {now !== null && <TimeLeft now={now} day={day} plans={plans} />}
+      {hasPlan && <Meters progress={progress} />}
+      {now !== null && <TimeLeft now={now} plans={plans} />}
     </div>
   );
 }
 
-/** It counts to the end of the day set in Settings. */
-function TimeLeft({ now, day, plans }: { now: number; day: Span; plans: Span[] }) {
-  const { main, detail, passed } = timeLeft(now, day, plans);
+function TimeLeft({ now, plans }: { now: number; plans: Span[] }) {
+  const { main, detail, passed } = timeLeft(now, plans);
   return (
     <section className={styles.left} aria-label="Time left today">
       <div className="hf-mono hf-clock">{toClock(now)}</div>
@@ -41,27 +38,28 @@ function TimeLeft({ now, day, plans }: { now: number; day: Span; plans: Span[] }
         <div className="hf-small">{detail}</div>
       </div>
       <div className="hf-daybar" aria-hidden="true">
-        <span className="hf-mono">{toClock(day.start)}</span>
+        <span className="hf-mono">{toClock(0)}</span>
         <span>
           <i style={{ width: `${passed * 100}%` }} />
         </span>
-        <span className="hf-mono">{toClock(day.end)}</span>
+        <span className="hf-mono">{toClock(MINUTES_IN_DAY)}</span>
       </div>
     </section>
   );
 }
 
-function Meters({ progress, dayLength }: { progress: Progress; dayLength: number }) {
+function Meters({ progress }: { progress: Progress }) {
   const { planned, done, percent } = progress;
   return (
     <section className={styles.meters} aria-label="Planned and done">
       <div>
         <div className="hf-left-main">{duration(planned)} planned</div>
         <div className="hf-small">
-          {planned > dayLength ? "more than" : "of"} your {duration(dayLength)} day
+          {planned > MINUTES_IN_DAY ? "more than the" : "of the"}{" "}
+          {duration(MINUTES_IN_DAY)} day
         </div>
         <div className={styles.meter} aria-hidden="true">
-          <u style={{ width: `${Math.min(100, (100 * planned) / dayLength)}%` }} />
+          <u style={{ width: `${Math.min(100, (100 * planned) / MINUTES_IN_DAY)}%` }} />
         </div>
       </div>
       <div>

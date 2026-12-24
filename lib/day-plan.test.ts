@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   covered,
   freeHour,
-  hoursShown,
   lengthOf,
+  opensAt,
   placeSideBySide,
   slotAt,
   snapStart,
@@ -27,32 +27,22 @@ describe("covered", () => {
 });
 
 describe("timeLeft", () => {
-  it("counts to the end of the person's day, not to midnight", () => {
-    expect(timeLeft(860, day, [span(840, 900), span(960, 1140)])).toMatchObject({
-      main: "7h 40m left today",
-      detail: "3h 40m planned, 4h free",
+  it("counts to midnight", () => {
+    expect(timeLeft(860, [span(840, 900), span(960, 1140)])).toEqual({
+      passed: 860 / 1440,
+      main: "9h 40m left today",
+      detail: "3h 40m planned, 6h free",
     });
   });
 
   it("says when nothing is planned or no time is free", () => {
-    expect(timeLeft(860, day, []).detail).toBe("Nothing else planned");
-    expect(timeLeft(1200, day, [span(1080, 1380)]).detail).toBe(
-      "2h planned, no free time",
-    );
+    expect(timeLeft(860, []).detail).toBe("Nothing else planned");
+    expect(timeLeft(1200, [span(1080, 1440)]).detail).toBe("4h planned, no free time");
   });
 
-  it("covers the time before and after the day", () => {
-    expect(timeLeft(440, day, [span(480, 840)])).toEqual({
-      passed: 0,
-      main: "Your day starts in 40m",
-      detail: "14h long, 6h planned",
-    });
-    expect(timeLeft(440, day, []).detail).toBe("14h long, nothing planned yet");
-    expect(timeLeft(1320, day, [])).toEqual({
-      passed: 1,
-      main: "Your day is over",
-      detail: "It ended at 22:00",
-    });
+  it("covers the first and the last minute", () => {
+    expect(timeLeft(0, [])).toMatchObject({ passed: 0, main: "24h left today" });
+    expect(timeLeft(1439, []).main).toBe("1m left today");
   });
 });
 
@@ -69,14 +59,11 @@ describe("freeHour", () => {
   });
 });
 
-describe("hoursShown", () => {
-  it("stretches for blocks outside the person's day", () => {
-    expect(hoursShown(day, [])).toEqual({ first: 8, last: 22 });
-    expect(hoursShown(span(450, 1350), [])).toEqual({ first: 7, last: 23 });
-    expect(hoursShown(day, [span(390, 420), span(1350, 1440)])).toEqual({
-      first: 6,
-      last: 24,
-    });
+describe("opensAt", () => {
+  it("is the morning, or the first block when that is earlier", () => {
+    expect(opensAt([])).toBe(480);
+    expect(opensAt([span(840, 900), span(540, 600)])).toBe(480);
+    expect(opensAt([span(540, 600), span(330, 360)])).toBe(330);
   });
 });
 

@@ -1,4 +1,4 @@
-import { duration, MINUTES_IN_DAY, toClock } from "./time";
+import { duration, MINUTES_IN_DAY } from "./time";
 
 /** Part of a day, in minutes after midnight. */
 export type Span = { start: number; end: number };
@@ -24,30 +24,13 @@ export function covered(spans: Span[], from: number, to: number) {
 }
 
 /** The two lines of the strip on Today. `now` is in minutes after midnight. */
-export function timeLeft(now: number, day: Span, plans: Span[]) {
-  const planned = covered(plans, Math.max(now, day.start), day.end);
-  const passed = Math.max(0, Math.min(1, (now - day.start) / (day.end - day.start)));
-
-  if (now < day.start) {
-    return {
-      passed,
-      main: `Your day starts in ${duration(day.start - now)}`,
-      detail: `${duration(day.end - day.start)} long, ${
-        planned ? `${duration(planned)} planned` : "nothing planned yet"
-      }`,
-    };
-  }
-  if (now >= day.end) {
-    return {
-      passed,
-      main: "Your day is over",
-      detail: `It ended at ${toClock(day.end)}`,
-    };
-  }
-  const free = day.end - now - planned;
+export function timeLeft(now: number, plans: Span[]) {
+  const left = MINUTES_IN_DAY - now;
+  const planned = covered(plans, now, MINUTES_IN_DAY);
+  const free = left - planned;
   return {
-    passed,
-    main: `${duration(day.end - now)} left today`,
+    passed: now / MINUTES_IN_DAY,
+    main: `${duration(left)} left today`,
     detail: planned
       ? `${duration(planned)} planned, ${free ? `${duration(free)} free` : "no free time"}`
       : "Nothing else planned",
@@ -67,12 +50,12 @@ export function freeHour(from: number, plans: Span[]): Span {
     : { start: MINUTES_IN_DAY - HOUR, end: MINUTES_IN_DAY };
 }
 
-/** The whole hours a timeline shows: the person's day, stretched to fit blocks. */
-export function hoursShown(day: Span, spans: Span[]) {
-  const first = Math.min(day.start, ...spans.map(({ start }) => start));
-  const last = Math.max(day.end, ...spans.map(({ end }) => end));
-  return { first: Math.floor(first / 60), last: Math.ceil(last / 60) };
-}
+/** Where a day without a present moment begins, so nobody plans from midnight. */
+export const MORNING = 8 * HOUR;
+
+/** The time to show first, so the empty night stays out of the way. */
+export const opensAt = (spans: Span[]) =>
+  Math.min(MORNING, ...spans.map(({ start }) => start));
 
 /** A block shorter than this is still drawn this tall, so it can be read. */
 const DRAWN_AT_LEAST = 12;

@@ -5,8 +5,6 @@ import { supabase } from "./supabase";
 
 export type Profile = {
   /** Minutes after midnight. */
-  day_start: number;
-  day_end: number;
   /** 1 is Monday, 0 is Sunday, 6 is Saturday. */
   week_starts_on: 0 | 1 | 6;
   time_zone: string;
@@ -31,7 +29,7 @@ export async function loadPersonData(): Promise<PersonData> {
   const [profile, areas] = await Promise.all([
     supabase()
       .from("profiles")
-      .select("day_start, day_end, week_starts_on, time_zone")
+      .select("week_starts_on, time_zone")
       .maybeSingle<Profile>()
       .throwOnError(),
     supabase()

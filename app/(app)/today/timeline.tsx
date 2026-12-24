@@ -2,10 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Day } from "@/lib/dates";
-import { hoursShown, slotAt, snapStart, type Span } from "@/lib/day-plan";
+import { MORNING, opensAt, slotAt, snapStart, type Span } from "@/lib/day-plan";
 import { boxesFor, isUnanswered, type Box, type DayNow, type Entry } from "@/lib/day-view";
-import { duration, toClock } from "@/lib/time";
-import { useAppData } from "../app-data";
+import { duration, MINUTES_IN_DAY, toClock } from "@/lib/time";
 import { useDayStore } from "../day-store";
 import { useDialogs } from "../dialogs";
 import { TASK_DRAG, TASK_LENGTH, usePlanTask } from "../use-plan-task";
@@ -14,13 +13,16 @@ import { DidIt, PlanAnswers, TimelineBox } from "./timeline-box";
 import styles from "./today.module.css";
 
 const HOUR_HEIGHT = 80;
+const HOURS = MINUTES_IN_DAY / 60;
+const WHOLE_DAY: Span = { start: 0, end: MINUTES_IN_DAY };
+const y = (minute: number) => (minute * HOUR_HEIGHT) / 60;
 /** Mouse movement below this is a click. */
 const DRAG_FROM = 4;
 
 type Drag = { key: string; start: number };
 
 /** Follows a mouse or pen from the moment it is pressed on a block. */
-function useDragging(minuteAt: (clientY: number) => number, limits: Span) {
+function useDragging(minuteAt: (clientY: number) => number) {
   const { save } = useDayStore();
   const [drag, setDrag] = useState<Drag | null>(null);
   const press = useRef<{ box: Box; y: number; grabbedAt: number } | null>(null);
@@ -79,7 +81,7 @@ function useDragging(minuteAt: (clientY: number) => number, limits: Span) {
         start: snapStart(
           minuteAt(event.clientY) - pressed.grabbedAt,
           end - start,
-          limits,
+          WHOLE_DAY,
         ),
       });
     },
@@ -143,30 +145,23 @@ export function Timeline({
   /** What to say when the day is empty. */
   children: React.ReactNode;
 }) {
-  const { profile } = useAppData();
   const { didAsPlanned, skip } = useRecording();
   const openDialog = useDialogs();
   const lane = useRef<HTMLDivElement>(null);
   const now = day === dayNow.today ? dayNow.minute : null;
   const boxes = boxesFor(entries, dayNow);
-  const hours = hoursShown({ start: profile.day_start, end: profile.day_end }, boxes);
-  const limits = { start: hours.first * 60, end: hours.last * 60 };
-  const y = (minute: number) => ((minute - limits.start) * HOUR_HEIGHT) / 60;
   const minuteAt = (clientY: number) =>
-    limits.start +
     ((clientY - lane.current!.getBoundingClientRect().top) / HOUR_HEIGHT) * 60;
-  const { drag, handlers, endedDrag } = useDragging(minuteAt, limits);
+  const { drag, handlers, endedDrag } = useDragging(minuteAt);
   const drop = useTaskDrop(
-    (clientY) => snapStart(minuteAt(clientY), TASK_LENGTH, limits),
+    (clientY) => snapStart(minuteAt(clientY), TASK_LENGTH, WHOLE_DAY),
     day,
   );
 
-  const height = y(limits.end);
-  const showNow = now !== null && now >= limits.start && now <= limits.end;
-  const emptyFrom = Math.max(profile.day_start, now ?? 0);
+  const height = y(MINUTES_IN_DAY);
 
   function addAt(minute: number) {
-    if (minute >= limits.end) return;
+    if (minute >= MINUTES_IN_DAY) return;
     const slot = slotAt(minute, boxes);
     const middle = Math.min(slot.start + 30, slot.end);
     const isOver = day < dayNow.today || (now !== null && middle <= now);
@@ -183,12 +178,12 @@ export function Timeline({
 
   return (
     <div className={`hf-tl ${styles.timeline}`} style={{ height: height + 12 }}>
-      {Array.from({ length: hours.last - hours.first + 1 }, (_, i) => {
+      {Array.from({ length: HOURS + 1 }, (_, i) => {
         const top = i * HOUR_HEIGHT;
-        const hidden = showNow && Math.abs(top - y(now)) < 20;
+        const hidden = now !== null && Math.abs(top - y(now)) < 20;
         return (
           <div key={i} className="hf-hour" style={{ top }} aria-hidden="true">
-            {!hidden && <span className="hf-mono">{toClock((hours.first + i) * 60)}</span>}
+            {!hidden && <span className="hf-mono">{toClock(i * 60)}</span>}
           </div>
         );
       })}
@@ -272,7 +267,7 @@ export function Timeline({
             />
           );
         })}
-        {showNow && (
+        {now !== null && (
           <div
             className={`hf-now ${styles.now}`}
             style={{ top: y(now) }}
@@ -281,6 +276,10 @@ export function Timeline({
           >
             <span className="hf-mono">{toClock(now)}</span>
           </div>
+        )}
+        {/* Where the page opens when there is no present moment to open at. */}
+        {now === null && (
+          <div className={styles.opens} style={{ top: y(opensAt(boxes)) }} data-opens />
         )}
         {drop.landing !== null && (
           <div
@@ -299,7 +298,7 @@ export function Timeline({
           <div
             className={styles.empty}
             style={{
-              top: Math.max(20, Math.min(y(emptyFrom) + 24, height - 240)),
+              top: Math.max(20, Math.min(y(now ?? MORNING) + 24, height - 240)),
               // Still there, because a browser loses a drop on what is removed.
               visibility: drop.landing === null ? undefined : "hidden",
             }}

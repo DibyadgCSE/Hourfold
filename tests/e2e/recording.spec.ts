@@ -114,7 +114,7 @@ test("a plan that is over asks what happened", async ({ page }) => {
   // Walk was skipped, and the extra time on Mail does not make up for it.
   await expect(page.getByText("2 of 3 blocks done")).toBeVisible();
   const meters = page.getByRole("region", { name: "Planned and done" });
-  await expect(meters).toContainText("3h plannedof your 14h day");
+  await expect(meters).toContainText("3h plannedof the 24h day");
   await expect(meters).toContainText("2h done66% of your plan");
   expect(await savedRecordings(person.id)).toEqual([
     "Read 09:00:00-10:00:00",
@@ -239,7 +239,7 @@ test("a timer from yesterday needs its real end first", async ({ page }) => {
   await page.getByRole("button", { name: "Start now" }).click();
   const dialog = page.getByRole("dialog", { name: "When did you stop?" });
   await expect(dialog.getByText(/Read has been recording since .*21:30\./)).toBeVisible();
-  await expect(dialog.getByLabel("Ended at")).toHaveValue("22:00");
+  await expect(dialog.getByLabel("Ended at")).toHaveValue("22:30");
   await dialog.getByLabel("Ended at").fill("10:00");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog.getByText("That time has not happened yet.")).toBeVisible();
