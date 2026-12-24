@@ -2,13 +2,13 @@
 
 import { useState } from "react";
 import { Dialog } from "@/components/dialog";
-import { Field } from "@/components/field";
+import { TimeField } from "@/components/time-field";
 import { now } from "@/lib/clock";
 import { nextTime, startOf, wallClock, type Moment } from "@/lib/moments";
-import { duration, fromClock, toClock, toField } from "@/lib/time";
+import { duration, fromEndClock, toClock, toField } from "@/lib/time";
 import { useAppData } from "./app-data";
 import { useDayStore, useRunning } from "./day-store";
-import { FormButtons, FormFailure, useFormState } from "./form-fields";
+import { FormButtons, FormFailure, notYet, useFormState } from "./form-fields";
 import { sinceWords } from "./recording-panels";
 
 /** A timer from an earlier day was probably forgotten, so ask when it ended. */
@@ -53,10 +53,10 @@ export function EndedDialog({
     );
 
   function submit() {
-    const minute = fromClock(time);
-    if (minute === null) return refuse({ time: "Fill in when it ended." });
+    const minute = fromEndClock(time);
+    if (minute === null) return refuse({ time: "Fill in when it ended, such as 09:30." });
     const end = nextTime(startOf(recording), minute, zone);
-    if (end > now()) return refuse({ time: "That time has not happened yet." });
+    if (end > now()) return refuse({ time: notYet(end, zone) });
     return endAt(end, "main");
   }
 
@@ -74,13 +74,12 @@ export function EndedDialog({
           void submit();
         }}
       >
-        <Field
+        <TimeField
           label="Ended at"
-          type="time"
-          className="hf-mono"
+          isEnd
           value={time}
           error={problems.time}
-          onChange={({ target }) => setTime(target.value)}
+          onChange={setTime}
         />
         <FormFailure>{failure}</FormFailure>
         <FormButtons busy={busy} label="Save">

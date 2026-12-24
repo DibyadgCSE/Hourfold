@@ -20,7 +20,7 @@ import {
   FormFailure,
   LabelField,
   noLabel,
-  NOT_YET,
+  notYet,
   readPlan,
   readTimes,
   TimeRow,
@@ -167,7 +167,9 @@ export function AddDialog({
       : momentsBetween(day, did.start, did.end, deviceTimeZone());
     if (did.problem) found.time = did.problem;
     else if (!moments) found.time = { at: "to", words: END_FIRST };
-    else if (moments.end > now()) found.time = { at: "to", words: NOT_YET };
+    else if (moments.end > now()) {
+      found.time = { at: "to", words: notYet(moments.end, deviceTimeZone()) };
+    }
     if (!moments || Object.keys(found).length) return refuse(found);
     return run("main", async () => {
       const passed = duration(Math.round((moments.end - moments.start) / 60_000));

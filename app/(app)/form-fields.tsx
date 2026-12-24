@@ -2,8 +2,18 @@
 
 import { useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { Field } from "@/components/field";
-import { MINUTES_IN_DAY, fromClock, fromEndClock, toField } from "@/lib/time";
+import { TimeField } from "@/components/time-field";
+import { now } from "@/lib/clock";
+import { addDays, dayOf, shortDay } from "@/lib/dates";
+import { wallClock, type Moment } from "@/lib/moments";
+import {
+  MINUTES_IN_DAY,
+  fromClock,
+  fromEndClock,
+  toClock,
+  toEndField,
+  toField,
+} from "@/lib/time";
 import type { Span } from "@/lib/day-plan";
 import type { BlockRow } from "@/lib/day-rows";
 import { projectOf } from "@/lib/projects";
@@ -17,7 +27,7 @@ export type TimeProblem = { at: "from" | "to"; words: string };
 
 export const timesOf = ({ start, end }: Span): Times => ({
   from: toField(start),
-  to: toField(end),
+  to: toEndField(end),
   length: end - start,
 });
 
@@ -26,7 +36,7 @@ export function withFrom(times: Times, from: string): Times {
   const start = fromClock(from);
   if (start === null) return { ...times, from };
   const end = Math.min(MINUTES_IN_DAY, start + times.length);
-  return { ...times, from, to: toField(end) };
+  return { ...times, from, to: toEndField(end) };
 }
 
 export function withTo(times: Times, to: string): Times {
@@ -39,7 +49,14 @@ export function withTo(times: Times, to: string): Times {
 export const noLabel: Label = { project_id: null, area_id: null };
 
 export const END_FIRST = "The end needs to be after the start.";
-export const NOT_YET = "That time has not happened yet.";
+
+/** Names the day, because the form can be about another day than today. */
+export function notYet(end: Moment, timeZone: string) {
+  let { day, minute } = wallClock(end, timeZone);
+  if (minute === 0) [day, minute] = [addDays(day, -1), MINUTES_IN_DAY];
+  const when = day === dayOf(new Date(now())) ? "today" : `on ${shortDay(day)}`;
+  return `${toClock(minute)} ${when} has not happened yet.`;
+}
 
 /** The two times in minutes, or which one is missing. */
 export function readTimes(
@@ -48,7 +65,7 @@ export function readTimes(
   const start = fromClock(times.from);
   const end = fromEndClock(times.to);
   if (start !== null && end !== null) return { start, end };
-  return { problem: { at: start === null ? "from" : "to", words: "Fill in both times." } };
+  return { problem: { at: start === null ? "from" : "to", words: "Fill in both times, such as 09:30." } };
 }
 
 /** The same for a plan, which stays inside its day. */
@@ -79,8 +96,6 @@ export function TimeRow({
 }) {
   const problemId = useId();
   const input = (at: "from" | "to") => ({
-    type: "time",
-    className: "hf-mono",
     value: times[at],
     "aria-invalid": problem?.at === at ? true : undefined,
     "aria-describedby": problem?.at === at ? problemId : undefined,
@@ -88,13 +103,11 @@ export function TimeRow({
   return (
     <div>
       <div className={`hf-row ${styles.times}`}>
-        <Field
+        <TimeField
           label={labels.from}
           {...input("from")}
-          onChange={({ target }) =>
-            onChange(
-              isRunning ? { ...times, from: target.value } : withFrom(times, target.value),
-            )
+          onChange={(from) =>
+            onChange(isRunning ? { ...times, from } : withFrom(times, from))
           }
         />
         {isRunning ? (
@@ -103,10 +116,11 @@ export function TimeRow({
             <div className={styles.running}>recording now</div>
           </div>
         ) : (
-          <Field
+          <TimeField
             label={labels.to}
+            isEnd
             {...input("to")}
-            onChange={({ target }) => onChange(withTo(times, target.value))}
+            onChange={(to) => onChange(withTo(times, to))}
           />
         )}
         {children}

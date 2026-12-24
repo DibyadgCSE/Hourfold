@@ -9,14 +9,14 @@ import type { BlockRow, Changes, RecordingRow } from "@/lib/day-rows";
 import { isUnanswered, type Entry } from "@/lib/day-view";
 import { deviceTimeZone, momentAt, momentsBetween, wallClock } from "@/lib/moments";
 import { taskOf } from "@/lib/projects";
-import { fromClock, toField } from "@/lib/time";
+import { fromClock, toEndField, toField } from "@/lib/time";
 import { useDay, useDayStore } from "./day-store";
 import {
   END_FIRST,
   FormButtons,
   FormFailure,
   LabelField,
-  NOT_YET,
+  notYet,
   readPlan,
   readTimes,
   TimeRow,
@@ -58,7 +58,7 @@ function stretchOf(recording: RecordingRow): Stretch {
     isRunning: recording.ended_at === null,
     times: {
       from: toField(start),
-      to: toField(end),
+      to: toEndField(end),
       length: end > start ? end - start : end + 1440 - start,
     },
   };
@@ -366,7 +366,7 @@ function readStretch(
 
   if (isRunning) {
     const start = fromClock(times.from);
-    if (start === null) return { at: "from", words: "Fill in when it started." };
+    if (start === null) return { at: "from", words: "Fill in when it started, such as 09:30." };
     if (isSame("from")) return {};
     const moment = momentAt(day, start, zone);
     if (moment > now()) {
@@ -380,7 +380,7 @@ function readStretch(
   if (isSame("from") && isSame("to")) return {};
   const moments = momentsBetween(day, read.start, read.end, zone);
   if (!moments) return { at: "to", words: END_FIRST };
-  if (moments.end > now()) return { at: "to", words: NOT_YET };
+  if (moments.end > now()) return { at: "to", words: notYet(moments.end, zone) };
   return {
     ...(isSame("from") ? {} : { started_at: new Date(moments.start).toISOString() }),
     ...(isSame("to") ? {} : { ended_at: new Date(moments.end).toISOString() }),

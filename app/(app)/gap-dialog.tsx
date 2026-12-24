@@ -15,7 +15,7 @@ import {
   FormFailure,
   LabelField,
   noLabel,
-  NOT_YET,
+  notYet,
   readPlan,
   TimeRow,
   timesOf,
@@ -58,7 +58,9 @@ export function GapDialog({
       : momentsBetween(day, span.start, span.end, deviceTimeZone());
     if (span.problem) found.time = span.problem;
     else if (!moments) found.time = { at: "to", words: END_FIRST };
-    else if (moments.end > now()) found.time = { at: "to", words: NOT_YET };
+    else if (moments.end > now()) {
+      found.time = { at: "to", words: notYet(moments.end, deviceTimeZone()) };
+    }
     if (!moments || Object.keys(found).length) return refuse(found);
     return run("main", () =>
       saveForm({

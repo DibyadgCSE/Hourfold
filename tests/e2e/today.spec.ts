@@ -88,7 +88,7 @@ test("the form says what is missing", async ({ page }) => {
   await dialog.getByLabel("Day").fill("");
   await dialog.getByRole("button", { name: "Add block" }).click();
   await expect(dialog.getByText("Pick a day.")).toBeVisible();
-  await expect(dialog.getByText("Fill in both times.")).toBeVisible();
+  await expect(dialog.getByText("Fill in both times, such as 09:30.")).toBeVisible();
   expect(await savedBlocks(person.id)).toEqual([]);
 });
 
@@ -101,7 +101,7 @@ test("a block can be changed, deleted and brought back", async ({ page }) => {
   await dialog.getByLabel("Area").selectOption("No label");
   await dialog.getByLabel("Planned from").fill("20:00");
   await expect(dialog.getByLabel("to", { exact: true })).toHaveValue("22:00");
-  await dialog.getByLabel("to", { exact: true }).fill("00:00");
+  await dialog.getByLabel("to", { exact: true }).fill("24:00");
   await dialog.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Changes saved")).toBeVisible();
   await expect(block(page, "Thesis chapter")).toHaveAccessibleName(
