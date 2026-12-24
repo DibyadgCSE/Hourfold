@@ -89,14 +89,6 @@ export function Today() {
         >
           <Icon name="settings" />
         </Link>
-        <button
-          type="button"
-          className={`hf-btn ${styles.onPc}`}
-          onClick={() => openDialog({ kind: "add", day })}
-        >
-          <Icon name="plus" size={16} />
-          Add block
-        </button>
       </header>
 
       {status === "loading" && <Loading />}

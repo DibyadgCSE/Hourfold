@@ -66,6 +66,16 @@
 .menu .apart {
   margin-top: 16px;
 }
+/* In the bottom left corner. In a very low window it comes after the timer,
+   so that it never covers Stop. */
+.side .addOnPc {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  margin-top: auto;
+  padding: 0;
+  border-radius: var(--radius-lg);
+}
 .main {
   flex: 1;
   max-width: var(--page-max);

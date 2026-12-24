@@ -141,6 +141,17 @@ function Frame({
           </Link>
         </nav>
         {panel}
+        {/* Here and not on the page, so it stays in reach however far you scroll. */}
+        <button
+          type="button"
+          className={`hf-btn hf-btn-main ${styles.addOnPc}`}
+          aria-label="Add block"
+          title="Add block"
+          disabled={!onAdd}
+          onClick={onAdd}
+        >
+          <Icon name="plus" size={22} />
+        </button>
       </header>
       <main id="content" tabIndex={-1} className={styles.main}>
         {children}
