@@ -58,6 +58,21 @@ test("a block can be added, and taken away again", async ({ page }) => {
   expect(await savedBlocks(person.id)).toEqual([]);
 });
 
+test("adding a block stays in reach while the page scrolls", async ({ page }) => {
+  await openToday(page, person);
+  const add = page.getByRole("button", {
+    name: isPhone(page) ? "Add" : "Add block",
+    exact: true,
+  });
+  for (const top of [0, 100_000]) {
+    await page.evaluate((y) => scrollTo(0, y), top);
+    if (top) await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(200);
+    await expect(add).toBeInViewport({ ratio: 1 });
+  }
+  await add.click();
+  await expect(page.getByRole("dialog", { name: "Add to your day" })).toBeVisible();
+});
+
 test("the form says what is missing", async ({ page }) => {
   await openToday(page, person);
   const dialog = await openAdd(page);

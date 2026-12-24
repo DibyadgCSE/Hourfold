@@ -128,6 +128,16 @@ function Frame({
         <div className={styles.logo}>
           <Logo />
         </div>
+        {/* Here and not on the page, so it stays in reach however far you scroll. */}
+        <button
+          type="button"
+          className="hf-btn hf-btn-main"
+          disabled={!onAdd}
+          onClick={onAdd}
+        >
+          <Icon name="plus" size={16} />
+          Add block
+        </button>
         <nav aria-label="Main" className={styles.menu}>
           {places.map(({ href, label, icon }) => (
             <Link key={href} href={href} aria-current={current(href)}>

@@ -1,7 +1,7 @@
 .title {
   flex: 1;
 }
-/* The menu holds Settings on PC, and the tabs hold Add on phone. */
+/* On PC, the menu holds Settings. */
 .onPhone {
   display: none;
 }
