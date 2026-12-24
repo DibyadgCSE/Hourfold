@@ -168,6 +168,70 @@ test("gaps can be filled in or left blank", async ({ page }) => {
   }
 });
 
+test("a gap inside a plan stays clear of the words of the plan", async ({ page }) => {
+  const plan = (name: string, from: number, to: number, recorded: [string, string][]) => ({
+    day: TODAY,
+    name,
+    area: "Study",
+    plan_start: from * 60,
+    plan_end: to * 60,
+    recorded: recorded.map(([a, b]): [string, string] => [at(a), at(b)]),
+  });
+  await planBlocks(person.id, [
+    { day: TODAY, name: "Walk", recorded: [[at("06:00"), at("07:00")]] },
+    // Done in its second half, so there is room for the gap below the words.
+    plan("Comparison", 7, 9, [["08:00", "09:00"]]),
+    // Done only at the start, with little room below the words.
+    plan("Read the whole long chapter about history", 9, 9.75, [["09:00", "09:20"]]),
+    // Done at another time, with a single line of words.
+    plan("Mail to everyone in the study group", 10, 10.5, [["12:00", "12:30"]]),
+    plan("Call", 9.75, 10, [["09:45", "10:00"]]),
+    { day: TODAY, name: "Lunch", recorded: [[at("10:30"), at("12:00")]] },
+    { day: TODAY, name: "Cleaning", recorded: [[at("12:30"), at("14:20")]] },
+  ]);
+  await openToday(page, person);
+  await expect(sheet(page).getByText("Fill in", { exact: true })).toHaveCount(3);
+
+  const overlaps = await sheet(page).evaluate((element) => {
+    const texts: { text: string; rect: DOMRect }[] = [];
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      const parent = node.parentElement!;
+      if (!node.textContent!.trim() || !parent.closest("[data-lane]")) continue;
+      if (parent.closest(".visually-hidden, .hf-now")) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const { left, right, top, bottom } = range.getBoundingClientRect();
+      // What an ellipsis cuts off is not visible.
+      const cut = parent.getBoundingClientRect();
+      const width = Math.min(right, cut.right) - left;
+      texts.push({
+        text: node.textContent!,
+        rect: new DOMRect(left, top, width, bottom - top),
+      });
+    }
+    return texts.flatMap((a, i) =>
+      texts
+        .slice(i + 1)
+        .filter(
+          (b) =>
+            Math.min(a.rect.right, b.rect.right) - Math.max(a.rect.left, b.rect.left) > 1 &&
+            Math.min(a.rect.bottom, b.rect.bottom) - Math.max(a.rect.top, b.rect.top) > 2,
+        )
+        .map((b) => `${a.text} / ${b.text}`),
+    );
+  });
+  expect(overlaps).toEqual([]);
+
+  // The plan opens from its words, and the gap from its own.
+  await block(page, "Comparison").click({ position: { x: 30, y: 15 } });
+  await expect(page.getByRole("dialog", { name: "Block details" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await sheet(page).getByRole("button", { name: /30m not recorded from 10:00/ }).click();
+  await expect(page.getByRole("dialog", { name: "What were you doing?" })).toBeVisible();
+});
+
 test("time that was already spent can be added", async ({ page }) => {
   await openToday(page, person);
   const dialog = await openAdd(page);
