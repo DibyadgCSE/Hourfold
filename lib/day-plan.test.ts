@@ -5,7 +5,6 @@ import {
   hoursShown,
   lengthOf,
   placeSideBySide,
-  slotAt,
   snapStart,
   timeLeft,
 } from "./day-plan";
@@ -124,16 +123,5 @@ describe("snapStart", () => {
     expect(snapStart(-30, 60, all)).toBe(0);
     expect(snapStart(1430, 60, all)).toBe(1380);
     expect(snapStart(400, 60, day)).toBe(480);
-  });
-});
-
-describe("slotAt", () => {
-  it("suggests the half hour that was clicked, for an hour", () => {
-    expect(slotAt(619, [])).toEqual(span(600, 660));
-    expect(slotAt(1425, [])).toEqual(span(1410, 1440));
-  });
-
-  it("stays between the blocks around it", () => {
-    expect(slotAt(619, [span(540, 610), span(645, 700)])).toEqual(span(610, 645));
   });
 });

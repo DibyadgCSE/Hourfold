@@ -70,11 +70,8 @@
    so that it never covers Stop. */
 .side .addOnPc {
   flex: none;
-  width: 48px;
-  height: 48px;
   margin-top: auto;
-  padding: 0;
-  border-radius: var(--radius-lg);
+  color: var(--blue);
 }
 .main {
   flex: 1;

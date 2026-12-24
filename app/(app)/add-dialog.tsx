@@ -45,7 +45,7 @@ export function AddDialog({
   start,
   onClose,
 }: {
-  start: { day: Day; mode?: AddMode; time?: Span; taskId?: string };
+  start: { day: Day; mode?: AddMode; taskId?: string };
   onClose: () => void;
 }) {
   const router = useRouter();
@@ -62,9 +62,7 @@ export function AddDialog({
   const [taskId, setTaskId] = useState(start.taskId ?? null);
   const [dayField, setDayField] = useState<string>(start.day);
   // Null until the person picks a time. Until then the form suggests one.
-  const [picked, setPicked] = useState<Times | null>(
-    start.time ? timesOf(start.time) : null,
-  );
+  const [picked, setPicked] = useState<Times | null>(null);
   const { form, problems, failure, busy, calm, refuse, run } =
     useFormState<Problems>(onClose);
 

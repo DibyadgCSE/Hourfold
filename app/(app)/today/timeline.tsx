@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Day } from "@/lib/dates";
-import { hoursShown, slotAt, snapStart, type Span } from "@/lib/day-plan";
+import { hoursShown, snapStart, type Span } from "@/lib/day-plan";
 import { boxesFor, isUnanswered, type Box, type DayNow, type Entry } from "@/lib/day-view";
 import { duration, toClock } from "@/lib/time";
 import { useAppData } from "../app-data";
@@ -165,16 +165,6 @@ export function Timeline({
   const showNow = now !== null && now >= limits.start && now <= limits.end;
   const emptyFrom = Math.max(profile.day_start, now ?? 0);
 
-  function addAt(minute: number) {
-    if (minute >= limits.end) return;
-    const slot = slotAt(minute, boxes);
-    const middle = Math.min(slot.start + 30, slot.end);
-    const isOver = day < dayNow.today || (now !== null && middle <= now);
-    if (!isOver) return openDialog({ kind: "add", day, time: slot });
-    const end = now === null ? slot.end : Math.min(slot.end, now);
-    openDialog({ kind: "add", mode: "did", day, time: { ...slot, end } });
-  }
-
   // In time order, so Tab moves through the day from morning to evening.
   const inOrder = [
     ...boxes.map((box) => ({ start: box.start, box, gap: null })),
@@ -192,16 +182,7 @@ export function Timeline({
           </div>
         );
       })}
-      {/* A shortcut for the mouse. The Add button does the same for everyone. */}
-      <div
-        ref={lane}
-        data-lane
-        className={`hf-lane ${styles.lane}`}
-        {...drop.handlers}
-        onClick={(event) => {
-          if (event.target === lane.current) addAt(minuteAt(event.clientY));
-        }}
-      >
+      <div ref={lane} data-lane className="hf-lane" {...drop.handlers}>
         {inOrder.map(({ box, gap }) => {
           if (gap) {
             const length = duration(gap.end - gap.start);
