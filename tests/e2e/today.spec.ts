@@ -200,13 +200,15 @@ test("blocks at the same time sit side by side", async ({ page }) => {
   expect(first.x + first.width).toBeLessThanOrEqual(second.x);
 });
 
-test("a click on free time starts a block there", async ({ page }) => {
+test("a click on free time does nothing", async ({ page }) => {
   await openToday(page, person);
   // 18:00 is six hours, so 480 pixels, above the end of the day.
-  const box = (await sheet(page).boundingBox())!;
-  await sheet(page).click({ position: { x: box.width - 40, y: box.height - 480 } });
-  const dialog = page.getByRole("dialog", { name: "Add to your day" });
-  await expect(dialog.getByLabel("From")).toHaveValue(/^1[78]:[03]0$/);
+  const lane = sheet(page).locator("[data-lane]");
+  const box = (await lane.boundingBox())!;
+  const position = { x: box.width - 10, y: box.height - 480 };
+  await lane.click({ position });
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 300)));
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
 test("a block can be dragged to another time", async ({ page }) => {

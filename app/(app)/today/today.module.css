@@ -139,9 +139,6 @@
 .timeline {
   margin-top: 24px;
 }
-.lane {
-  cursor: copy;
-}
 .open {
   touch-action: manipulation;
 }

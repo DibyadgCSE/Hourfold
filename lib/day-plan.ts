@@ -100,11 +100,3 @@ export function snapStart(start: number, length: number, limits: Span) {
   const snapped = Math.round(start / 15) * 15;
   return Math.max(limits.start, Math.min(limits.end - length, snapped));
 }
-
-/** The time to suggest after a click at `minute` on an empty part of the day. */
-export function slotAt(minute: number, plans: Span[]): Span {
-  const before = plans.filter(({ end }) => end <= minute).map(({ end }) => end);
-  const after = plans.filter(({ start }) => start > minute).map(({ start }) => start);
-  const start = Math.max(Math.floor(minute / 30) * 30, ...before);
-  return { start, end: Math.min(start + HOUR, MINUTES_IN_DAY, ...after) };
-}
