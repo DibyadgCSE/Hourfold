@@ -176,6 +176,6 @@ test.describe("reports", () => {
 test("the setup screen", async ({ page }) => {
   const { email } = await createPerson({ setUp: false });
   await signIn(page, email);
-  await expect(page.getByLabel("My day starts at")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Plan my first day" })).toBeVisible();
   await checkScreen(page, "setup");
 });

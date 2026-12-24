@@ -7,12 +7,11 @@ import { Dialog } from "@/components/dialog";
 import { Field } from "@/components/field";
 import { now } from "@/lib/clock";
 import { dayWord, isDay, type Day } from "@/lib/dates";
-import { freeHour, type Span } from "@/lib/day-plan";
+import { freeHour, MORNING, type Span } from "@/lib/day-plan";
 import { entriesOn } from "@/lib/day-view";
 import { deviceTimeZone, momentsBetween } from "@/lib/moments";
 import { dueWords, tasksToPlan } from "@/lib/projects";
 import { duration, toClock } from "@/lib/time";
-import { useAppData } from "./app-data";
 import { useDay, useDayStore } from "./day-store";
 import {
   END_FIRST,
@@ -45,12 +44,11 @@ export function AddDialog({
   start,
   onClose,
 }: {
-  start: { day: Day; mode?: AddMode; time?: Span; taskId?: string };
+  start: { day: Day; mode?: AddMode; taskId?: string };
   onClose: () => void;
 }) {
   const router = useRouter();
   const path = usePathname();
-  const { profile } = useAppData();
   const { rows, save, saveForm } = useDayStore();
   const recording = useRecording();
   // Made once, so trying again after a lost answer cannot add it twice.
@@ -62,9 +60,7 @@ export function AddDialog({
   const [taskId, setTaskId] = useState(start.taskId ?? null);
   const [dayField, setDayField] = useState<string>(start.day);
   // Null until the person picks a time. Until then the form suggests one.
-  const [picked, setPicked] = useState<Times | null>(
-    start.time ? timesOf(start.time) : null,
-  );
+  const [picked, setPicked] = useState<Times | null>(null);
   const { form, problems, failure, busy, calm, refuse, run } =
     useFormState<Problems>(onClose);
 
@@ -83,12 +79,12 @@ export function AddDialog({
 
   function suggested(): Span {
     if (mode === "did") {
-      const end = day === today ? Math.max(1, minute) : profile.day_start + 30;
+      const end = day === today ? Math.max(1, minute) : MORNING + 30;
       return { start: Math.max(0, end - 30), end };
     }
     const nextHalfHour = (Math.floor(minute / 30) + 1) * 30;
     return freeHour(
-      day === today ? Math.max(nextHalfHour, profile.day_start) : profile.day_start,
+      day === today ? nextHalfHour : MORNING,
       entries.flatMap(({ plan }) => (plan ? [plan] : [])),
     );
   }

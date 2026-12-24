@@ -2,19 +2,18 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Field } from "@/components/field";
 import { useSlow } from "@/components/use-slow";
 import { usePersonData } from "@/lib/person-data";
 import { signOut, useSession } from "@/lib/session";
 import { supabase } from "@/lib/supabase";
-import { fromClock, fromEndClock } from "@/lib/time";
+import { MINUTES_IN_DAY } from "@/lib/time";
 import { AccountPage, Notice } from "../account-page";
 import styles from "../account-page.module.css";
 import { SubmitButton } from "../form-parts";
 
 const suggested = ["Study", "Health", "Family", "Work", "Home", "Personal"];
 
-/** Asks for the day and the areas once, before the first day opens. */
+/** Asks for the areas once, before the first day opens. */
 export function SetUp() {
   const router = useRouter();
   const session = useSession();
@@ -59,12 +58,9 @@ export function SetUp() {
 
 function SetUpForm() {
   const router = useRouter();
-  const [start, setStart] = useState("08:00");
-  const [end, setEnd] = useState("22:00");
   const [areas, setAreas] = useState(suggested);
   const [chosen, setChosen] = useState(["Study", "Health", "Family", "Personal"]);
   const [own, setOwn] = useState("");
-  const [timeError, setTimeError] = useState("");
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
   const slow = useSlow(busy);
@@ -86,22 +82,12 @@ function SetUpForm() {
   }
 
   async function finish() {
-    const dayStart = fromClock(start);
-    const dayEnd = fromEndClock(end);
     setProblem("");
-    if (dayStart === null || dayEnd === null || dayEnd <= dayStart) {
-      setTimeError(
-        dayStart === null || dayEnd === null
-          ? "Choose when your day starts and ends."
-          : "Your day needs to end after it starts.",
-      );
-      return;
-    }
-    setTimeError("");
     setBusy(true);
     const outcome = await supabase().rpc("finish_setup", {
-      day_start: dayStart,
-      day_end: dayEnd,
+      // Everyone gets the whole day. The database still has a place for less.
+      day_start: 0,
+      day_end: MINUTES_IN_DAY,
       time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       area_names: areas.filter((area) => chosen.includes(area)),
     });
@@ -122,7 +108,7 @@ function SetUpForm() {
   return (
     <AccountPage
       title="Set up your day"
-      lead="You can change both of these later in Settings"
+      lead="You can change these later in Settings"
       focusTitle
     >
       <form
@@ -133,31 +119,6 @@ function SetUpForm() {
           if (!busy) void finish();
         }}
       >
-        <div>
-          <div className="hf-row">
-            <Field
-              label="My day starts at"
-              type="time"
-              className="hf-mono"
-              value={start}
-              onChange={(event) => setStart(event.target.value)}
-            />
-            <Field
-              label="and ends at"
-              type="time"
-              className="hf-mono"
-              value={end}
-              aria-invalid={timeError ? true : undefined}
-              aria-describedby={timeError ? "time-error" : undefined}
-              onChange={(event) => setEnd(event.target.value)}
-            />
-          </div>
-          {timeError && (
-            <p className={styles.error} id="time-error" role="alert">
-              {timeError}
-            </p>
-          )}
-        </div>
         <fieldset className={styles.group}>
           <legend className="field-label">What fills your time, besides projects?</legend>
           <div className="hf-row hf-wrap">

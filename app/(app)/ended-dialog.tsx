@@ -5,8 +5,7 @@ import { Dialog } from "@/components/dialog";
 import { TimeField } from "@/components/time-field";
 import { now } from "@/lib/clock";
 import { nextTime, startOf, wallClock, type Moment } from "@/lib/moments";
-import { duration, fromEndClock, toClock, toField } from "@/lib/time";
-import { useAppData } from "./app-data";
+import { duration, fromEndClock, toClock, toEndField } from "@/lib/time";
 import { useDayStore, useRunning } from "./day-store";
 import { FormButtons, FormFailure, notYet, useFormState } from "./form-fields";
 import { sinceWords } from "./recording-panels";
@@ -19,7 +18,6 @@ export function EndedDialog({
   then?: () => void;
   onClose: () => void;
 }) {
-  const { profile } = useAppData();
   const { saveForm } = useDayStore();
   // Kept, because it is not running any more once this is saved.
   const [running] = useState(useRunning());
@@ -32,9 +30,9 @@ export function EndedDialog({
   const zone = running?.recording.time_zone ?? "UTC";
   const [time, setTime] = useState(() => {
     if (!running) return "";
-    // Most likely by the end of that day, or an hour later when it was late.
+    // Nobody knows, so an hour is only a start.
     const { minute } = wallClock(startOf(running.recording), zone);
-    return toField(minute < profile.day_end ? profile.day_end : minute + 60);
+    return toEndField(minute + 60);
   });
   if (!running) return null;
   const { recording, block } = running;

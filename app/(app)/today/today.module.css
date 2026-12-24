@@ -5,8 +5,26 @@
 .onPhone {
   display: none;
 }
-[data-offline-notice] ~ .strip {
+/* The day and its arrows stay with the strip, because a day opens further down. */
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: -12px;
+  padding-top: 12px;
+  background: var(--bg);
+}
+[data-offline-notice] ~ .top {
   position: static;
+}
+.strip {
+  position: static;
+}
+.opens {
+  position: absolute;
 }
 .left {
   flex: 1 1 0;
@@ -62,9 +80,9 @@
 /* Today opens further down, and Stop and the tasks have to be in reach there. */
 .aside {
   position: sticky;
-  top: 100px;
-  max-height: calc(100vh - 112px);
-  max-height: calc(100dvh - 112px);
+  top: 188px;
+  max-height: calc(100vh - 200px);
+  max-height: calc(100dvh - 200px);
   overflow-y: auto;
   /* Room for the outline of what has the focus. */
   margin: -4px;
@@ -139,9 +157,6 @@
 .timeline {
   margin-top: 24px;
 }
-.lane {
-  cursor: copy;
-}
 .open {
   touch-action: manipulation;
 }
@@ -197,6 +212,15 @@
   }
 }
 @media (max-width: 820px) {
+  .top {
+    /* As wide as the sheet that goes under it. */
+    margin-inline: -8px;
+    padding-inline: 8px;
+  }
+  /* The strip is tall on today, so there the date scrolls away above it. */
+  .top[data-today] {
+    top: -72px;
+  }
   .left,
   .meters {
     flex: 0 0 100%;

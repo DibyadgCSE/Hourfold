@@ -67,7 +67,6 @@ function report(
   return reportOn({
     rows: mergeRows(noRows, { blocks, recordings, blank_times: blank }),
     days,
-    dayEnd: clock("22:00"),
     now: nowAt(time),
     labelOf: ({ area_id }) => ({ key: area_id, name: area_id ?? "No label" }),
   });
