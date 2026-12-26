@@ -26,17 +26,21 @@ export function progressOf(entries: Entry[]): Progress {
   let done = 0;
   let blocks = 0;
   let finished = 0;
-  for (const { plan, minutes, recordings, isRunning } of entries) {
-    if (!plan) continue;
+  for (const { plan, wholePlan, minutes, recordings, isRunning } of entries) {
+    if (!plan || !wholePlan) continue;
     const length = plan.end - plan.start;
     const isFinished = recordings.length > 0 && !isRunning;
     planned += length;
     blocks += 1;
     if (isFinished) finished += 1;
-    done +=
-      isFinished && length - minutes < AS_PLANNED
-        ? length
-        : Math.floor(Math.min(minutes, length) + 0.01);
+    const whole = wholePlan.end - wholePlan.start;
+    const doneOfWhole =
+      isFinished && whole - minutes < AS_PLANNED
+        ? whole
+        : Math.floor(Math.min(minutes, whole) + 0.01);
+    // What was done on a plan over midnight fills the first evening first.
+    const before = plan.start === wholePlan.start ? 0 : whole - length;
+    done += Math.max(0, Math.min(length, doneOfWhole - before));
   }
   const percent = planned ? Math.floor((100 * done) / planned) : 0;
   return { planned, done, percent, blocks, finished };

@@ -2,10 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Day } from "@/lib/dates";
-import { hoursShown, slotAt, snapStart, type Span } from "@/lib/day-plan";
+import { MORNING, opensAt, snapStart, type Span } from "@/lib/day-plan";
 import { boxesFor, isUnanswered, type Box, type DayNow, type Entry } from "@/lib/day-view";
-import { duration, toClock } from "@/lib/time";
-import { useAppData } from "../app-data";
+import { duration, MINUTES_IN_DAY, toClock } from "@/lib/time";
 import { useDayStore } from "../day-store";
 import { useDialogs } from "../dialogs";
 import { TASK_DRAG, TASK_LENGTH, usePlanTask } from "../use-plan-task";
@@ -14,16 +13,23 @@ import { DidIt, PlanAnswers, TimelineBox, wordsHeight } from "./timeline-box";
 import styles from "./today.module.css";
 
 const HOUR_HEIGHT = 80;
+const HOURS = MINUTES_IN_DAY / 60;
+const WHOLE_DAY: Span = { start: 0, end: MINUTES_IN_DAY };
+const y = (minute: number) => (minute * HOUR_HEIGHT) / 60;
 /** Mouse movement below this is a click. */
 const DRAG_FROM = 4;
 
 /** The least height for the one line of words in a gap. */
 const GAP_WORDS = 20;
 
+/** All of it, also the part after midnight. */
+const planLength = ({ wholePlan }: Entry) =>
+  wholePlan ? wholePlan.end - wholePlan.start : 0;
+
 type Drag = { key: string; start: number };
 
 /** Follows a mouse or pen from the moment it is pressed on a block. */
-function useDragging(minuteAt: (clientY: number) => number, limits: Span) {
+function useDragging(minuteAt: (clientY: number) => number) {
   const { save } = useDayStore();
   const [drag, setDrag] = useState<Drag | null>(null);
   const press = useRef<{ box: Box; y: number; grabbedAt: number } | null>(null);
@@ -46,11 +52,11 @@ function useDragging(minuteAt: (clientY: number) => number, limits: Span) {
     setDrag(null);
   }
 
-  function move({ entry, start: before, end }: Box, start: number) {
+  function move({ entry }: Box, start: number) {
     const { block } = entry;
     void save({
       changes: {
-        blocks: [{ id: block.id, plan_start: start, plan_end: start + end - before }],
+        blocks: [{ id: block.id, plan_start: start, plan_end: start + planLength(entry) }],
       },
       saved: `${block.name} moved to ${toClock(start)}`,
       undone: `${block.name} moved back`,
@@ -76,13 +82,15 @@ function useDragging(minuteAt: (clientY: number) => number, limits: Span) {
         event.currentTarget.setPointerCapture(event.pointerId);
         skipClick.current = true;
       }
-      const { start, end } = pressed.box;
+      const length = planLength(pressed.box.entry);
+      const isLate = pressed.box.entry.wholePlan!.end > MINUTES_IN_DAY;
       setDrag({
         key: box.key,
         start: snapStart(
           minuteAt(event.clientY) - pressed.grabbedAt,
-          end - start,
-          limits,
+          length,
+          // One that already goes on after midnight only has to start today.
+          isLate ? { start: 0, end: MINUTES_IN_DAY - 15 + length } : WHOLE_DAY,
         ),
       });
     },
@@ -182,37 +190,20 @@ export function Timeline({
   /** What to say when the day is empty. */
   children: React.ReactNode;
 }) {
-  const { profile } = useAppData();
   const { didAsPlanned, skip } = useRecording();
   const openDialog = useDialogs();
   const lane = useRef<HTMLDivElement>(null);
   const now = day === dayNow.today ? dayNow.minute : null;
   const boxes = boxesFor(entries, dayNow);
-  const hours = hoursShown({ start: profile.day_start, end: profile.day_end }, boxes);
-  const limits = { start: hours.first * 60, end: hours.last * 60 };
-  const y = (minute: number) => ((minute - limits.start) * HOUR_HEIGHT) / 60;
   const minuteAt = (clientY: number) =>
-    limits.start +
     ((clientY - lane.current!.getBoundingClientRect().top) / HOUR_HEIGHT) * 60;
-  const { drag, handlers, endedDrag } = useDragging(minuteAt, limits);
+  const { drag, handlers, endedDrag } = useDragging(minuteAt);
   const drop = useTaskDrop(
-    (clientY) => snapStart(minuteAt(clientY), TASK_LENGTH, limits),
+    (clientY) => snapStart(minuteAt(clientY), TASK_LENGTH, WHOLE_DAY),
     day,
   );
 
-  const height = y(limits.end);
-  const showNow = now !== null && now >= limits.start && now <= limits.end;
-  const emptyFrom = Math.max(profile.day_start, now ?? 0);
-
-  function addAt(minute: number) {
-    if (minute >= limits.end) return;
-    const slot = slotAt(minute, boxes);
-    const middle = Math.min(slot.start + 30, slot.end);
-    const isOver = day < dayNow.today || (now !== null && middle <= now);
-    if (!isOver) return openDialog({ kind: "add", day, time: slot });
-    const end = now === null ? slot.end : Math.min(slot.end, now);
-    openDialog({ kind: "add", mode: "did", day, time: { ...slot, end } });
-  }
+  const height = y(MINUTES_IN_DAY);
 
   // In time order, so Tab moves through the day from morning to evening.
   const inOrder = [
@@ -222,25 +213,16 @@ export function Timeline({
 
   return (
     <div className={`hf-tl ${styles.timeline}`} style={{ height: height + 12 }}>
-      {Array.from({ length: hours.last - hours.first + 1 }, (_, i) => {
+      {Array.from({ length: HOURS + 1 }, (_, i) => {
         const top = i * HOUR_HEIGHT;
-        const hidden = showNow && Math.abs(top - y(now)) < 20;
+        const hidden = now !== null && Math.abs(top - y(now)) < 20;
         return (
           <div key={i} className="hf-hour" style={{ top }} aria-hidden="true">
-            {!hidden && <span className="hf-mono">{toClock((hours.first + i) * 60)}</span>}
+            {!hidden && <span className="hf-mono">{toClock(i * 60)}</span>}
           </div>
         );
       })}
-      {/* A shortcut for the mouse. The Add button does the same for everyone. */}
-      <div
-        ref={lane}
-        data-lane
-        className={`hf-lane ${styles.lane}`}
-        {...drop.handlers}
-        onClick={(event) => {
-          if (event.target === lane.current) addAt(minuteAt(event.clientY));
-        }}
-      >
+      <div ref={lane} data-lane className="hf-lane" {...drop.handlers}>
         {inOrder.map(({ box, gap }) => {
           if (gap) {
             if (gap.inside) return null;
@@ -267,23 +249,29 @@ export function Timeline({
             );
           }
           const { entry, column, columns } = box;
-          const { block, plan, recordings } = entry;
+          const { block, recordings } = entry;
           const isDragged = drag?.key === box.key;
-          const start = isDragged ? drag.start : box.start;
+          const shown = isDragged
+            ? {
+                ...box,
+                start: drag.start,
+                end: Math.min(MINUTES_IN_DAY, drag.start + planLength(entry)),
+              }
+            : box;
           const open = () => openDialog({ kind: "block", blockId: block.id });
           const isAsking = box.kind === "plan" && isUnanswered(entry, dayNow);
           const toFill = inOrder.find(({ gap }) => gap?.inside === box)?.gap;
           // Once something is recorded, moving the plan would change history.
-          const canDrag = box.kind === "plan" && !recordings.length;
+          const canDrag =
+            box.kind === "plan" && !recordings.length && block.day === day;
           return (
             <TimelineBox
               key={box.key}
-              box={box}
-              start={start}
+              box={shown}
               hourHeight={HOUR_HEIGHT}
               isDragged={isDragged}
               style={{
-                top: y(start) + 1,
+                top: y(shown.start) + 1,
                 left: `${(100 * column) / columns}%`,
                 width: `calc(${100 / columns}% - ${columns > 1 ? 4 : 0}px)`,
               }}
@@ -294,20 +282,18 @@ export function Timeline({
                 },
               }}
               answers={
-                isAsking &&
-                plan && (
+                isAsking && (
                   <PlanAnswers
                     name={block.name}
-                    onDid={() => didAsPlanned(block, plan)}
+                    onDid={() => didAsPlanned(block)}
                     onChange={open}
                     onSkip={() => skip(block)}
                   />
                 )
               }
               shortAnswer={
-                isAsking &&
-                plan && (
-                  <DidIt name={block.name} onDid={() => didAsPlanned(block, plan)} />
+                isAsking && (
+                  <DidIt name={block.name} onDid={() => didAsPlanned(block)} />
                 )
               }
               fillIn={
@@ -324,7 +310,7 @@ export function Timeline({
             />
           );
         })}
-        {showNow && (
+        {now !== null && (
           <div
             className={`hf-now ${styles.now}`}
             style={{ top: y(now) }}
@@ -333,6 +319,10 @@ export function Timeline({
           >
             <span className="hf-mono">{toClock(now)}</span>
           </div>
+        )}
+        {/* Where the page opens when there is no present moment to open at. */}
+        {now === null && (
+          <div className={styles.opens} style={{ top: y(opensAt(boxes)) }} data-opens />
         )}
         {drop.landing !== null && (
           <div
@@ -351,7 +341,7 @@ export function Timeline({
           <div
             className={styles.empty}
             style={{
-              top: Math.max(20, Math.min(y(emptyFrom) + 24, height - 240)),
+              top: Math.max(20, Math.min(y(now ?? MORNING) + 24, height - 240)),
               // Still there, because a browser loses a drop on what is removed.
               visibility: drop.landing === null ? undefined : "hidden",
             }}

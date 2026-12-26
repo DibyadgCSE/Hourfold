@@ -1,8 +1,8 @@
-import type { Day } from "./dates";
+import { addDays, dayAndMonth, type Day } from "./dates";
 import { placeSideBySide, type Span } from "./day-plan";
 import type { BlockRow, RecordingRow, Rows } from "./day-rows";
 import { endOf, partOn, startOf, type Moment } from "./moments";
-import { duration, toClock } from "./time";
+import { duration, MINUTES_IN_DAY, toClock, toEndField } from "./time";
 
 /** Shorter than this, nobody needs to explain a gap. */
 const WORTH_FILLING = 15;
@@ -11,9 +11,12 @@ export type Part = Span & { recording: RecordingRow; minutes: number; isLive: bo
 
 /** A block with everything that happened on it, seen from one day. */
 export type Entry = {
+  day: Day;
   block: BlockRow;
-  /** Null when it was not planned, or planned on the day before. */
+  /** The part of the plan on this day. Null without one. */
   plan: Span | null;
+  /** All of the plan, counted from the day it starts, so it can end past 1440. */
+  wholePlan: Span | null;
   /** What was recorded on this day. */
   parts: Part[];
   /** Everything that was recorded on it, also after midnight. */
@@ -28,6 +31,40 @@ export type DayNow = {
   /** Minutes after midnight. */
   minute: number;
 };
+
+/** The plan of a block, counted from the start of its own day. */
+export const planOf = ({ plan_start, plan_end }: BlockRow): Span | null =>
+  plan_start !== null && plan_end !== null ? { start: plan_start, end: plan_end } : null;
+
+/** The part of a plan that falls on this day, or null. */
+export function planOn(day: Day, block: BlockRow): Span | null {
+  const plan = planOf(block);
+  if (!plan) return null;
+  if (block.day === day) return { ...plan, end: Math.min(plan.end, MINUTES_IN_DAY) };
+  return plan.end > MINUTES_IN_DAY && addDays(block.day, 1) === day
+    ? { start: 0, end: plan.end - MINUTES_IN_DAY }
+    : null;
+}
+
+/** Whether all of a plan is over, also when it ends on the next day. */
+export function isPlanOver(block: BlockRow, now: DayNow) {
+  const plan = planOf(block);
+  if (!plan) return false;
+  return plan.end > MINUTES_IN_DAY
+    ? isPast(addDays(block.day, 1), plan.end - MINUTES_IN_DAY, now)
+    : isPast(block.day, plan.end, now);
+}
+
+/** When a plan starts and ends, with the date of the one on another day. */
+export function planTimes({ day, block }: Entry, { start, end }: Span) {
+  const from = toClock(start);
+  const to = toEndField(end);
+  if (day !== block.day) return { from: `${from} on ${dayAndMonth(block.day)}`, to };
+  return {
+    from,
+    to: end > MINUTES_IN_DAY ? `${to} on ${dayAndMonth(addDays(day, 1))}` : to,
+  };
+}
 
 /** The blocks that have a plan or recorded time on this day. */
 export function entriesOn(rows: Rows, day: Day, now: DayNow): Entry[] {
@@ -48,13 +85,13 @@ export function entriesOn(rows: Rows, day: Day, now: DayNow): Entry[] {
       const part = partOn(day, recording, now.moment);
       return part ? [{ ...part, recording }] : [];
     });
-    if (block.day !== day && !parts.length) continue;
+    const plan = planOn(day, block);
+    if (block.day !== day && !plan && !parts.length) continue;
     entries.push({
+      day,
       block,
-      plan:
-        block.day === day && block.plan_start !== null && block.plan_end !== null
-          ? { start: block.plan_start, end: block.plan_end }
-          : null,
+      plan,
+      wholePlan: planOf(block),
       parts,
       recordings,
       minutes:
@@ -73,7 +110,7 @@ export const isUnanswered = (entry: Entry, now: DayNow) =>
   entry.plan !== null &&
   !entry.recordings.length &&
   !entry.block.skipped &&
-  isPast(entry.block.day, entry.plan.end, now);
+  isPlanOver(entry.block, now);
 
 /** Plans that still count for the time ahead. */
 export const plansAhead = (entries: Entry[]) =>
@@ -86,7 +123,6 @@ export function gapsOn(
   day: Day,
   entries: Entry[],
   blanks: Span[],
-  dayEnd: number,
   now: DayNow,
 ): Span[] {
   if (day > now.today) return [];
@@ -102,8 +138,7 @@ export function gapsOn(
   if (!known.length) return [];
   known.push(...blanks);
   if (day === now.today) {
-    // Up to now, but the evening after the person's day has ended is their own.
-    known.push({ start: Math.min(now.minute, dayEnd), end: now.minute });
+    known.push({ start: now.minute, end: now.minute });
   }
   known.sort((a, b) => a.start - b.start);
   const gaps: Span[] = [];
@@ -196,12 +231,16 @@ function planBox(base: Base, now: DayNow): Box {
   const { recordings, parts, isRunning, minutes, block } = entry;
   const plan = entry.plan!;
   const inside = parts.filter((part) => touches(plan, part));
-  const extra = minutes - (plan.end - plan.start);
+  const whole = entry.wholePlan!;
+  const extra = minutes - (whole.end - whole.start);
+  // On one side of midnight there can be nothing, while the other side has it all.
+  const isElsewhere =
+    !inside.length && (parts.length > 0 || whole.end <= MINUTES_IN_DAY);
   const over = inside.length ? (isRunning ? Math.floor(extra + 0.01) : Math.round(extra)) : 0;
   const overWords = over > 0 ? `, ${duration(over)} over` : "";
 
   let note = "";
-  if (recordings.length && !inside.length) {
+  if (recordings.length && isElsewhere) {
     const first = parts[0];
     note = `${isRunning ? "recording" : "done"} at ${first ? toClock(first.start) : "another time"}`;
   } else if (isRunning) note = `recording${overWords}`;
@@ -217,7 +256,7 @@ function planBox(base: Base, now: DayNow): Box {
     note,
     isOver: over > 0,
     spoken:
-      recordings.length && !isRunning && inside.length
+      recordings.length && !isRunning && !isElsewhere
         ? `done, ${note}`
         : note || "planned",
     inside,

@@ -9,7 +9,7 @@ const ROOM_FOR_NAME = 0.065;
 type Piece = Span & { key: string; name: string; look: string; isLive?: boolean };
 
 /** The plan of a day above what really happened, on one line of time. */
-export function SideBySide({ entries, day }: { entries: Entry[]; day: Span }) {
+export function SideBySide({ entries }: { entries: Entry[] }) {
   const planned: Piece[] = entries.flatMap(({ block, plan }) =>
     plan ? [{ ...plan, key: block.id, name: block.name, look: "hf-planned" }] : [],
   );
@@ -24,7 +24,7 @@ export function SideBySide({ entries, day }: { entries: Entry[]; day: Span }) {
     })),
   );
   const all = [...planned, ...did];
-  const start = Math.min(day.start, ...all.map((piece) => piece.start));
+  const start = Math.min(...all.map((piece) => piece.start));
   const end = Math.max(start + 60, ...all.map((piece) => piece.end));
   const inOrder = (pieces: Piece[]) => pieces.sort((a, b) => a.start - b.start);
   const lane = { from: start, length: end - start };

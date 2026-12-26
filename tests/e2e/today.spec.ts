@@ -30,7 +30,7 @@ test.beforeEach(async () => {
 test("a block can be added, and taken away again", async ({ page }) => {
   await openToday(page, person);
   await expect(page.getByRole("heading", { name: "Nothing planned yet" })).toBeVisible();
-  await expect(page.getByText("7h 40m left today")).toBeVisible();
+  await expect(page.getByText("9h 40m left today")).toBeVisible();
 
   const dialog = await openAdd(page);
   await expect(dialog.getByLabel("From")).toHaveValue("14:30");
@@ -47,7 +47,7 @@ test("a block can be added, and taken away again", async ({ page }) => {
   await expect(block(page, "Write the outline")).toHaveAccessibleName(
     "Write the outline, Study, 16:00 to 17:30, planned",
   );
-  await expect(page.getByText("1h 30m planned, 6h 10m free")).toBeVisible();
+  await expect(page.getByText("1h 30m planned, 8h 10m free")).toBeVisible();
   expect(await savedBlocks(person.id)).toEqual([
     { day: TODAY, name: "Write the outline", plan_start: 960, plan_end: 1050, area: "Study" },
   ]);
@@ -88,7 +88,7 @@ test("the form says what is missing", async ({ page }) => {
   await dialog.getByLabel("Day").fill("");
   await dialog.getByRole("button", { name: "Add block" }).click();
   await expect(dialog.getByText("Pick a day.")).toBeVisible();
-  await expect(dialog.getByText("Fill in both times.")).toBeVisible();
+  await expect(dialog.getByText("Fill in both times, such as 09:30.")).toBeVisible();
   expect(await savedBlocks(person.id)).toEqual([]);
 });
 
@@ -101,7 +101,7 @@ test("a block can be changed, deleted and brought back", async ({ page }) => {
   await dialog.getByLabel("Area").selectOption("No label");
   await dialog.getByLabel("Planned from").fill("20:00");
   await expect(dialog.getByLabel("to", { exact: true })).toHaveValue("22:00");
-  await dialog.getByLabel("to", { exact: true }).fill("00:00");
+  await dialog.getByLabel("to", { exact: true }).fill("24:00");
   await dialog.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Changes saved")).toBeVisible();
   await expect(block(page, "Thesis chapter")).toHaveAccessibleName(
@@ -158,12 +158,35 @@ test("today opens at the present moment and follows the clock", async ({ page })
   await openToday(page, person);
   await expect(page.locator("[data-now]")).toBeInViewport();
   await expect(block(page, "Thesis")).toBeInViewport();
-  await expect(page.getByText("1h planned, 6h 40m free")).toBeVisible();
+  await expect(page.getByText("1h planned, 8h 40m free")).toBeVisible();
   await setClock(page, "14:45");
-  await expect(page.getByText("7h 15m left today")).toBeVisible();
-  await expect(page.getByText("45m planned, 6h 30m free")).toBeVisible();
+  await expect(page.getByText("9h 15m left today")).toBeVisible();
+  await expect(page.getByText("45m planned, 8h 30m free")).toBeVisible();
   await setClock(page, "22:05");
-  await expect(page.getByText("Your day is over")).toBeVisible();
+  await expect(page.getByText("1h 55m left today")).toBeVisible();
+});
+
+test("the timeline shows all 24 hours, and other days open in the morning", async ({
+  page,
+}) => {
+  await planBlocks(person.id, [
+    { ...thesis, plan_start: 0, plan_end: 30 },
+    { ...thesis, day: TOMORROW, name: "Dentist", plan_start: 540, plan_end: 600 },
+  ]);
+  await openToday(page, person);
+  const hours = sheet(page).locator(".hf-hour");
+  await expect(hours).toHaveCount(25);
+  await expect(hours.first()).toHaveText("00:00");
+  await expect(hours.last()).toHaveText("24:00");
+  await expect(block(page, "Thesis")).toHaveCount(1);
+
+  await page.getByRole("link", { name: "Next day" }).click();
+  await expect(hours).toHaveCount(25);
+  await expect(hours.filter({ hasText: "08:00" })).toBeInViewport();
+  await expect(hours.first()).not.toBeInViewport();
+  await expect(block(page, "Dentist")).toBeInViewport();
+  // Still in reach from there, to go on to the next day.
+  await expect(page.getByRole("link", { name: "Next day" })).toBeInViewport({ ratio: 1 });
 });
 
 test("blocks at the same time sit side by side", async ({ page }) => {
@@ -177,13 +200,15 @@ test("blocks at the same time sit side by side", async ({ page }) => {
   expect(first.x + first.width).toBeLessThanOrEqual(second.x);
 });
 
-test("a click on free time starts a block there", async ({ page }) => {
+test("a click on free time does nothing", async ({ page }) => {
   await openToday(page, person);
-  // 18:00 is four hours, so 320 pixels, above the end of the day.
-  const box = (await sheet(page).boundingBox())!;
-  await sheet(page).click({ position: { x: box.width - 40, y: box.height - 320 } });
-  const dialog = page.getByRole("dialog", { name: "Add to your day" });
-  await expect(dialog.getByLabel("From")).toHaveValue(/^1[78]:[03]0$/);
+  // 18:00 is six hours, so 480 pixels, above the end of the day.
+  const lane = sheet(page).locator("[data-lane]");
+  const box = (await lane.boundingBox())!;
+  const position = { x: box.width - 10, y: box.height - 480 };
+  await lane.click({ position });
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 300)));
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
 test("a block can be dragged to another time", async ({ page }) => {

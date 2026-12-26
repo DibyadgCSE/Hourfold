@@ -108,7 +108,6 @@ export function Reports() {
   const report = reportOn({
     rows,
     days,
-    dayEnd: profile.day_end,
     now: dayNow,
     labelOf: (block) => {
       const label = labelled(block);
@@ -124,12 +123,7 @@ export function Reports() {
         {report.finding}
       </h1>
       <Totals report={report} isGoingOn={days.includes(today)} today={today} />
-      {entries.length > 0 && (
-        <SideBySide
-          entries={entries}
-          day={{ start: profile.day_start, end: profile.day_end }}
-        />
-      )}
+      {entries.length > 0 && <SideBySide entries={entries} />}
       {report.rows.length > 0 ? (
         <div className={styles.columns}>
           <Comparison rows={report.rows} />

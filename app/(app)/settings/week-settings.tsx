@@ -1,11 +1,8 @@
 "use client";
 
-import { useId, useState } from "react";
-import { Field } from "@/components/field";
-import { useToast } from "@/components/toast";
+import { useId } from "react";
 import type { Profile } from "@/lib/person-data";
 import { supabase } from "@/lib/supabase";
-import { fromClock, fromEndClock, toField } from "@/lib/time";
 import { useAppData } from "../app-data";
 import { useSave } from "../use-save";
 import styles from "./settings.module.css";
@@ -16,7 +13,7 @@ const weekStarts = [
   { value: 6, label: "Saturday" },
 ] as const;
 
-export function DaySettings() {
+export function WeekSettings() {
   const { user, profile, setProfile } = useAppData();
   const save = useSave();
   const weekId = useId();
@@ -51,23 +48,7 @@ export function DaySettings() {
 
   return (
     <section className={styles.day}>
-      <h2 className="hf-h2">Your day</h2>
-      <div className="hf-row">
-        <TimeField
-          label="Starts at"
-          minutes={profile.day_start}
-          read={fromClock}
-          allowed={(minutes) => minutes < profile.day_end}
-          onChange={(day_start) => change({ day_start })}
-        />
-        <TimeField
-          label="Ends at"
-          minutes={profile.day_end}
-          read={fromEndClock}
-          allowed={(minutes) => minutes > profile.day_start}
-          onChange={(day_end) => change({ day_end })}
-        />
-      </div>
+      <h2 className="hf-h2">Your week</h2>
       <div className="hf-field">
         <label htmlFor={weekId}>Week starts on</label>
         <select
@@ -87,41 +68,5 @@ export function DaySettings() {
         </select>
       </div>
     </section>
-  );
-}
-
-/** Saves on leaving the field, because typing a time passes through others. */
-function TimeField({
-  label,
-  minutes,
-  read,
-  allowed,
-  onChange,
-}: {
-  label: string;
-  minutes: number;
-  read: (value: string) => number | null;
-  allowed: (minutes: number) => boolean;
-  onChange: (minutes: number) => void;
-}) {
-  const toast = useToast();
-  const [typed, setTyped] = useState<string | null>(null);
-
-  return (
-    <Field
-      label={label}
-      type="time"
-      className="hf-mono"
-      value={typed ?? toField(minutes)}
-      onChange={(event) => setTyped(event.target.value)}
-      onBlur={() => {
-        if (typed === null) return;
-        const next = read(typed);
-        setTyped(null);
-        if (next === null || next === minutes) return;
-        if (allowed(next)) onChange(next);
-        else toast("Your day needs to end after it starts. Nothing was changed.");
-      }}
-    />
   );
 }

@@ -67,7 +67,6 @@ function report(
   return reportOn({
     rows: mergeRows(noRows, { blocks, recordings, blank_times: blank }),
     days,
-    dayEnd: clock("22:00"),
     now: nowAt(time),
     labelOf: ({ area_id }) => ({ key: area_id, name: area_id ?? "No label" }),
   });
@@ -117,6 +116,22 @@ describe("reportOn", () => {
       done: 60,
       percent: 50,
     });
+  });
+
+  it("splits a plan over midnight between the days, and tells it once", () => {
+    const told = [
+      { name: "film", plan: "21:30-25:00", did: "21:30-00:30", day: YESTERDAY },
+    ];
+    const both = report(told, { days: [YESTERDAY, DAY] });
+    expect(both).toMatchObject({ planned: 210, recorded: 180, unplanned: 0 });
+    expect(both.progress).toMatchObject({ planned: 210, done: 180 });
+    expect(both.days).toEqual([
+      { day: YESTERDAY, planned: 150, recorded: 150 },
+      { day: DAY, planned: 60, recorded: 30 },
+    ]);
+    expect(both.changes).toMatchObject([
+      { about: "Planned 3h 30m, did 3h", words: "30m less" },
+    ]);
   });
 
   it("splits time over midnight between the days", () => {

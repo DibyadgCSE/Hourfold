@@ -8,7 +8,6 @@ import { addDays, isDay, longDay, shortDay, type Day } from "@/lib/dates";
 import { gapsOn, plansAhead } from "@/lib/day-view";
 import { progressOf } from "@/lib/progress";
 import { duration } from "@/lib/time";
-import { useAppData } from "../app-data";
 import { useDay, useDayNow } from "../day-store";
 import { useDialogs } from "../dialogs";
 import { Loading, PartFailed } from "../loading-states";
@@ -21,7 +20,6 @@ import { ToFillIn } from "./to-fill-in";
 import styles from "./today.module.css";
 
 export function Today() {
-  const { profile } = useAppData();
   const { today } = useDayNow();
   const wanted = useSearchParams().get("day");
   const day = isDay(wanted) ? wanted : today;
@@ -41,66 +39,70 @@ export function Today() {
       `${progress.finished} of ${progress.blocks} ${progress.blocks === 1 ? "block" : "blocks"} done`,
     unplanned > 0 && `${duration(unplanned)} unplanned`,
   ].filter(Boolean);
-  const gaps = gapsOn(day, entries, blanks, profile.day_end, dayNow);
+  const gaps = gapsOn(day, entries, blanks, dayNow);
   const isLoaded = status === "loaded";
-  useOpenAtNow(isLoaded ? day : null, isToday);
+  const top = useRef<HTMLDivElement>(null);
+  useOpening(isLoaded ? day : null, top);
 
   const linkTo = (other: Day) => (other === today ? "/today" : `/today?day=${other}`);
 
   return (
     <>
-      <header className="hf-row">
-        <div className={styles.title} aria-live="polite">
-          <h1 className="page-title" tabIndex={-1}>
-            <span className={styles.onPc}>{longDay(day)}</span>
-            <span className={styles.onPhone}>{shortDay(day)}</span>
-          </h1>
-          {isLoaded && (
-            <p className="hf-small">
-              {summary.length ? summary.join(", ") : "Nothing planned yet"}
-            </p>
+      <div ref={top} className={styles.top} data-day-top data-today={isToday || undefined}>
+        <header className="hf-row">
+          <div className={styles.title} aria-live="polite">
+            <h1 className="page-title" tabIndex={-1}>
+              <span className={styles.onPc}>{longDay(day)}</span>
+              <span className={styles.onPhone}>{shortDay(day)}</span>
+            </h1>
+            {isLoaded && (
+              <p className="hf-small">
+                {summary.length ? summary.join(", ") : "Nothing planned yet"}
+              </p>
+            )}
+          </div>
+          {!isToday && (
+            <Link className="hf-btn" href="/today" scroll={false}>
+              Today
+            </Link>
           )}
-        </div>
-        {!isToday && (
-          <Link className="hf-btn" href="/today" scroll={false}>
-            Today
+          <Link
+            className="hf-btn hf-btn-icon"
+            href={linkTo(addDays(day, -1))}
+            scroll={false}
+            aria-label="Previous day"
+          >
+            <Icon name="previous" size={18} />
           </Link>
+          <Link
+            className="hf-btn hf-btn-icon"
+            href={linkTo(addDays(day, 1))}
+            scroll={false}
+            aria-label="Next day"
+          >
+            <Icon name="next" size={18} />
+          </Link>
+          <Link
+            className={`hf-btn hf-btn-icon ${styles.onPhone}`}
+            href="/settings"
+            aria-label="Settings"
+          >
+            <Icon name="settings" />
+          </Link>
+        </header>
+        {isLoaded && (
+          <DayStrip
+            now={isToday ? dayNow.minute : null}
+            plans={plansAhead(entries)}
+            progress={progress}
+          />
         )}
-        <Link
-          className="hf-btn hf-btn-icon"
-          href={linkTo(addDays(day, -1))}
-          scroll={false}
-          aria-label="Previous day"
-        >
-          <Icon name="previous" size={18} />
-        </Link>
-        <Link
-          className="hf-btn hf-btn-icon"
-          href={linkTo(addDays(day, 1))}
-          scroll={false}
-          aria-label="Next day"
-        >
-          <Icon name="next" size={18} />
-        </Link>
-        <Link
-          className={`hf-btn hf-btn-icon ${styles.onPhone}`}
-          href="/settings"
-          aria-label="Settings"
-        >
-          <Icon name="settings" />
-        </Link>
-      </header>
+      </div>
 
       {status === "loading" && <Loading />}
       {status === "failed" && <PartFailed what="this day" onRetry={retry} />}
       {isLoaded && (
         <>
-          <DayStrip
-            now={isToday ? dayNow.minute : null}
-            day={{ start: profile.day_start, end: profile.day_end }}
-            plans={plansAhead(entries)}
-            progress={progress}
-          />
           <div className={styles.columns}>
             <section className={`hf-panel ${styles.sheet}`} aria-label="Your day">
               <svg
@@ -176,16 +178,22 @@ export function Today() {
   );
 }
 
-/** Opens today with the present moment in view, and other days at the top. */
-function useOpenAtNow(day: Day | null, isToday: boolean) {
+/** Opens today with the present moment in view, and other days in the morning. */
+function useOpening(day: Day | null, top: React.RefObject<HTMLElement | null>) {
   const openedAt = useRef<Day | null>(null);
   useEffect(() => {
     if (!day || openedAt.current === day) return;
     openedAt.current = day;
-    const line = isToday && document.querySelector("[data-now]");
-    const top = line
-      ? line.getBoundingClientRect().top + scrollY - innerHeight * 0.4
-      : 0;
-    scrollTo({ top: Math.max(0, top) });
-  }, [day, isToday]);
+    const place = (selector: string) =>
+      document.querySelector(selector)?.getBoundingClientRect().top;
+    const now = place("[data-now]");
+    const morning = place("[data-opens]");
+    if (now !== undefined) {
+      scrollTo({ top: Math.max(0, now + scrollY - innerHeight * 0.4) });
+    } else if (morning !== undefined) {
+      // Just below what stays at the top.
+      const covered = (top.current?.offsetHeight ?? 0) + 24;
+      scrollTo({ top: Math.max(0, morning + scrollY - covered) });
+    }
+  }, [day, top]);
 }

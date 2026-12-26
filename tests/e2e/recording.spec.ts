@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { shortDay } from "../../lib/dates";
 import {
   at,
   block,
@@ -9,6 +10,7 @@ import {
   sheet,
   timer,
   TODAY,
+  TOMORROW,
   YESTERDAY,
 } from "./day";
 import { createPerson, planBlocks, savedBlocks, savedRecordings } from "./people";
@@ -114,7 +116,7 @@ test("a plan that is over asks what happened", async ({ page }) => {
   // Walk was skipped, and the extra time on Mail does not make up for it.
   await expect(page.getByText("2 of 3 blocks done")).toBeVisible();
   const meters = page.getByRole("region", { name: "Planned and done" });
-  await expect(meters).toContainText("3h plannedof your 14h day");
+  await expect(meters).toContainText("3h plannedof the 24h day");
   await expect(meters).toContainText("2h done66% of your plan");
   expect(await savedRecordings(person.id)).toEqual([
     "Read 09:00:00-10:00:00",
@@ -241,7 +243,7 @@ test("time that was already spent can be added", async ({ page }) => {
   await expect(dialog.getByLabel("From")).toHaveValue("13:50");
   await dialog.getByLabel("To", { exact: true }).fill("15:00");
   await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(dialog.getByText("That time has not happened yet.")).toBeVisible();
+  await expect(dialog.getByText("15:00 today has not happened yet.")).toBeVisible();
   await dialog.getByLabel("From").fill("13:00");
   await dialog.getByLabel("To", { exact: true }).fill("14:00");
   await dialog.getByRole("button", { name: "Save" }).click();
@@ -278,6 +280,50 @@ test("recorded times can be corrected", async ({ page }) => {
   expect(await savedRecordings(person.id)).toHaveLength(2);
 });
 
+test("time on a day that is still to come is refused by name", async ({ page }) => {
+  await planBlocks(person.id, [{ ...reading, plan_start: 780, plan_end: 790 }]);
+  await openToday(page, person);
+  await block(page, "Read").click();
+  const dialog = page.getByRole("dialog", { name: "Block details" });
+  await dialog.getByLabel("Did from").fill("01:00");
+  await dialog.getByLabel("to", { exact: true }).last().fill("01:10");
+  await dialog.getByLabel("Day").fill(TOMORROW);
+  await dialog.getByRole("button", { name: "Save changes" }).click();
+  await expect(
+    dialog.getByText(`01:10 on ${shortDay(TOMORROW)} has not happened yet.`),
+  ).toBeVisible();
+  await dialog.getByLabel("Day").fill(TODAY);
+  await dialog.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Changes saved")).toBeVisible();
+  expect(await savedRecordings(person.id)).toEqual(["Read 01:00:00-01:10:00"]);
+});
+
+test.describe("on a device that uses AM and PM", () => {
+  test.use({ locale: "en-US" });
+
+  test("times are typed and shown on the 24-hour clock", async ({ page }) => {
+    await openToday(page, person);
+    const dialog = await openAdd(page);
+    await dialog.getByLabel("What").fill("Read");
+    const from = dialog.getByLabel("From");
+    const to = dialog.getByLabel("To", { exact: true });
+    await from.focus();
+    await page.keyboard.type("2230");
+    await to.focus();
+    await expect(from).toHaveValue("22:30");
+    await page.keyboard.type("2500");
+    await from.focus();
+    // What cannot be a time stays there to be corrected.
+    await expect(to).toHaveValue("2500");
+    await dialog.getByRole("button", { name: "Add block" }).click();
+    await expect(dialog.getByText("Fill in both times, such as 09:30.")).toBeVisible();
+    await expect(to).toBeFocused();
+    await page.keyboard.type("24");
+    await page.keyboard.press("Enter");
+    await expect(block(page, "Read")).toHaveAccessibleName("Read, 22:30 to 24:00, planned");
+  });
+});
+
 test("a late evening shows on both days", async ({ page }) => {
   await planBlocks(person.id, [
     { day: YESTERDAY, name: "Film", recorded: [[at("23:00", YESTERDAY), at("00:45")]] },
@@ -303,10 +349,10 @@ test("a timer from yesterday needs its real end first", async ({ page }) => {
   await page.getByRole("button", { name: "Start now" }).click();
   const dialog = page.getByRole("dialog", { name: "When did you stop?" });
   await expect(dialog.getByText(/Read has been recording since .*21:30\./)).toBeVisible();
-  await expect(dialog.getByLabel("Ended at")).toHaveValue("22:00");
+  await expect(dialog.getByLabel("Ended at")).toHaveValue("22:30");
   await dialog.getByLabel("Ended at").fill("10:00");
   await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(dialog.getByText("That time has not happened yet.")).toBeVisible();
+  await expect(dialog.getByText("10:00 today has not happened yet.")).toBeVisible();
   await dialog.getByLabel("Ended at").fill("22:15");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(timer(page).getByText("Walk")).toBeVisible();

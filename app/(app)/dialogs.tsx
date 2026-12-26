@@ -10,7 +10,7 @@ import { EndedDialog } from "./ended-dialog";
 import { GapDialog } from "./gap-dialog";
 
 type Open =
-  | { kind: "add"; day: Day; mode?: AddMode; time?: Span; taskId?: string }
+  | { kind: "add"; day: Day; mode?: AddMode; taskId?: string }
   | { kind: "block"; blockId: string }
   | { kind: "gap"; day: Day; time: Span }
   /** Asks when a timer from an earlier day really ended, then goes on. */

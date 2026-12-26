@@ -3,13 +3,16 @@ import type { Entry } from "./day-view";
 import { progressOf } from "./progress";
 
 /** A block with this long a plan, and this many minutes recorded on it. */
-const entry = (planned: number | null, minutes = 0, isRunning = false) =>
-  ({
-    plan: planned === null ? null : { start: 540, end: 540 + planned },
+const entry = (planned: number | null, minutes = 0, isRunning = false) => {
+  const plan = planned === null ? null : { start: 540, end: 540 + planned };
+  return {
+    plan,
+    wholePlan: plan,
     minutes,
     recordings: minutes || isRunning ? [{}] : [],
     isRunning,
-  }) as Entry;
+  } as Entry;
+};
 
 describe("progressOf", () => {
   it("says how much of the plan was done", () => {
@@ -39,6 +42,30 @@ describe("progressOf", () => {
   it("reaches 100 only when nothing is left", () => {
     expect(progressOf([entry(60, 57.5)])).toMatchObject({ done: 60, percent: 100 });
     expect(progressOf([entry(600, 600), entry(5)])).toMatchObject({ percent: 99 });
+  });
+
+  it("splits a plan over midnight between its two days", () => {
+    // 21:30 to 01:00.
+    const wholePlan = { start: 1290, end: 1500 };
+    const evening = (minutes: number) => ({
+      ...entry(150, minutes),
+      plan: { start: 1290, end: 1440 },
+      wholePlan,
+    });
+    const night = (minutes: number) => ({
+      ...entry(60, minutes),
+      plan: { start: 0, end: 60 },
+      wholePlan,
+    });
+    const doneIn = (minutes: number) => [
+      progressOf([evening(minutes)]).done,
+      progressOf([night(minutes)]).done,
+      progressOf([evening(minutes), night(minutes)]).done,
+    ];
+    expect(doneIn(120)).toEqual([120, 0, 120]);
+    expect(doneIn(180)).toEqual([150, 30, 180]);
+    expect(doneIn(208)).toEqual([150, 60, 210]);
+    expect(doneIn(300)).toEqual([150, 60, 210]);
   });
 
   it("works on a day without a plan", () => {

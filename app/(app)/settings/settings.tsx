@@ -5,7 +5,7 @@ import { useState } from "react";
 import { signOut } from "@/lib/session";
 import { useAppData } from "../app-data";
 import { Areas } from "./areas";
-import { DaySettings } from "./day-settings";
+import { WeekSettings } from "./week-settings";
 import { DeleteAccount } from "./delete-account";
 import styles from "./settings.module.css";
 
@@ -18,7 +18,7 @@ export function Settings() {
     <>
       <h1 className="page-title" tabIndex={-1}>Settings</h1>
       <div className={styles.sections}>
-        <DaySettings />
+        <WeekSettings />
         <Areas />
         <section>
           <h2 className="hf-h2">Account</h2>

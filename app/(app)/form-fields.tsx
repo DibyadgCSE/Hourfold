@@ -2,8 +2,19 @@
 
 import { useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { Field } from "@/components/field";
-import { MINUTES_IN_DAY, fromClock, fromEndClock, toField } from "@/lib/time";
+import { TimeField } from "@/components/time-field";
+import { now } from "@/lib/clock";
+import { addDays, dayOf, shortDay, type Day } from "@/lib/dates";
+import { wallClock, type Moment } from "@/lib/moments";
+import {
+  MINUTES_IN_DAY,
+  endAfter,
+  fromClock,
+  fromEndClock,
+  toClock,
+  toEndField,
+  toField,
+} from "@/lib/time";
 import type { Span } from "@/lib/day-plan";
 import type { BlockRow } from "@/lib/day-rows";
 import { projectOf } from "@/lib/projects";
@@ -17,7 +28,7 @@ export type TimeProblem = { at: "from" | "to"; words: string };
 
 export const timesOf = ({ start, end }: Span): Times => ({
   from: toField(start),
-  to: toField(end),
+  to: toEndField(end),
   length: end - start,
 });
 
@@ -25,39 +36,57 @@ export const timesOf = ({ start, end }: Span): Times => ({
 export function withFrom(times: Times, from: string): Times {
   const start = fromClock(from);
   if (start === null) return { ...times, from };
-  const end = Math.min(MINUTES_IN_DAY, start + times.length);
-  return { ...times, from, to: toField(end) };
+  const end = start + times.length;
+  const isTooLong = end > MINUTES_IN_DAY && endAfter(start, end - MINUTES_IN_DAY) === null;
+  return { ...times, from, to: toEndField(isTooLong ? MINUTES_IN_DAY : end) };
 }
 
 export function withTo(times: Times, to: string): Times {
   const start = fromClock(times.from);
   const end = fromEndClock(to);
-  const length = start !== null && end !== null ? end - start : 0;
-  return { ...times, to, length: length > 0 ? length : times.length };
+  const until = start !== null && end !== null ? endAfter(start, end) : null;
+  return { ...times, to, length: until !== null ? until - start! : times.length };
 }
 
 export const noLabel: Label = { project_id: null, area_id: null };
 
 export const END_FIRST = "The end needs to be after the start.";
-export const NOT_YET = "That time has not happened yet.";
+
+/** Names the day, because the form can be about another day than today. */
+export function notYet(end: Moment, timeZone: string) {
+  let { day, minute } = wallClock(end, timeZone);
+  if (minute === 0) [day, minute] = [addDays(day, -1), MINUTES_IN_DAY];
+  const when = day === dayOf(new Date(now())) ? "today" : `on ${shortDay(day)}`;
+  return `${toClock(minute)} ${when} has not happened yet.`;
+}
+
+type ReadTimes = (Span & { problem?: undefined }) | { problem: TimeProblem };
 
 /** The two times in minutes, or which one is missing. */
-export function readTimes(
-  times: Times,
-): (Span & { problem?: undefined }) | { problem: TimeProblem } {
+export function readTimes(times: Times): ReadTimes {
   const start = fromClock(times.from);
   const end = fromEndClock(times.to);
   if (start !== null && end !== null) return { start, end };
-  return { problem: { at: start === null ? "from" : "to", words: "Fill in both times." } };
+  return { problem: { at: start === null ? "from" : "to", words: "Fill in both times, such as 09:30." } };
 }
 
-/** The same for a plan, which stays inside its day. */
-export function readPlan(times: Times) {
+/** The same for a plan. One that ends on the next day has an end past 1440. */
+export function readPlan(times: Times): ReadTimes {
   const read = readTimes(times);
-  if (!read.problem && read.end <= read.start) {
-    return { problem: { at: "to", words: END_FIRST } satisfies TimeProblem };
+  if (read.problem) return read;
+  const end = endAfter(read.start, read.end);
+  if (end === null) {
+    return { problem: { at: "to", words: END_FIRST } };
   }
-  return read;
+  return { start: read.start, end };
+}
+
+/** Says which day the times are on, where the form's own day does not. */
+function dayHint(times: Times, day: Day, formDay: Day, isRunning: boolean) {
+  const read = readPlan(times);
+  const endsNextDay = !isRunning && !read.problem && read.end > MINUTES_IN_DAY;
+  if (endsNextDay) return `Ends the next day, ${shortDay(addDays(day, 1))}`;
+  return day === formDay ? null : `On the next day, ${shortDay(day)}`;
 }
 
 export function TimeRow({
@@ -66,6 +95,8 @@ export function TimeRow({
   onChange,
   problem,
   isRunning = false,
+  day,
+  formDay = day,
   children,
 }: {
   labels?: { from: string; to: string };
@@ -74,27 +105,29 @@ export function TimeRow({
   problem?: TimeProblem;
   /** Shows that there is no end yet. */
   isRunning?: boolean;
+  /** The day it starts. Null while none is filled in. */
+  day: Day | null;
+  /** The day in the form, when that can be another one. */
+  formDay?: Day | null;
   /** A button beside the fields. */
   children?: React.ReactNode;
 }) {
   const problemId = useId();
+  const hintId = useId();
+  const hint = day && formDay && dayHint(times, day, formDay, isRunning);
   const input = (at: "from" | "to") => ({
-    type: "time",
-    className: "hf-mono",
     value: times[at],
     "aria-invalid": problem?.at === at ? true : undefined,
-    "aria-describedby": problem?.at === at ? problemId : undefined,
+    "aria-describedby": problem?.at === at ? problemId : hint ? hintId : undefined,
   });
   return (
     <div>
       <div className={`hf-row ${styles.times}`}>
-        <Field
+        <TimeField
           label={labels.from}
           {...input("from")}
-          onChange={({ target }) =>
-            onChange(
-              isRunning ? { ...times, from: target.value } : withFrom(times, target.value),
-            )
+          onChange={(from) =>
+            onChange(isRunning ? { ...times, from } : withFrom(times, from))
           }
         />
         {isRunning ? (
@@ -103,14 +136,20 @@ export function TimeRow({
             <div className={styles.running}>recording now</div>
           </div>
         ) : (
-          <Field
+          <TimeField
             label={labels.to}
+            isEnd
             {...input("to")}
-            onChange={({ target }) => onChange(withTo(times, target.value))}
+            onChange={(to) => onChange(withTo(times, to))}
           />
         )}
         {children}
       </div>
+      {hint && (
+        <p className={`hf-small ${styles.hint}`} id={hintId}>
+          {hint}
+        </p>
+      )}
       {problem && (
         <p className={styles.problem} id={problemId} role="alert">
           {problem.words}

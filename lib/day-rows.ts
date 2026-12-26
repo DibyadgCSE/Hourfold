@@ -31,7 +31,10 @@ export type BlockRow = {
   area_id: string | null;
   /** Only together with its project. */
   task_id: string | null;
-  /** Minutes after midnight, both or neither. */
+  /**
+   * Minutes after midnight, both or neither. A plan can end on the next day:
+   * then plan_end is past 1440.
+   */
   plan_start: number | null;
   plan_end: number | null;
   skipped: boolean;

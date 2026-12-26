@@ -1,5 +1,5 @@
 import { focusPageTitle } from "@/components/focus";
-import type { Box } from "@/lib/day-view";
+import { planTimes, type Box } from "@/lib/day-view";
 import { toClock } from "@/lib/time";
 import { useLabel } from "../use-label";
 import styles from "./today.module.css";
@@ -27,7 +27,6 @@ export function wordsHeight(box: Box, hourHeight: number) {
 /** One rectangle on the timeline. All of it is a button that opens the block. */
 export function TimelineBox({
   box,
-  start,
   hourHeight,
   isDragged,
   style,
@@ -37,8 +36,6 @@ export function TimelineBox({
   fillIn,
 }: {
   box: Box;
-  /** Differs from the box while it is dragged. */
-  start: number;
   hourHeight: number;
   isDragged: boolean;
   style: React.CSSProperties;
@@ -50,7 +47,7 @@ export function TimelineBox({
   fillIn?: React.ReactNode;
 }) {
   const labelOf = useLabel();
-  const { block, parts } = box.entry;
+  const { block, parts, wholePlan, day } = box.entry;
   const isPlan = box.kind === "plan";
   const wasPlanned = block.plan_start !== null;
   const label = labelOf(block) ?? (wasPlanned ? "" : "Unplanned");
@@ -77,6 +74,16 @@ export function TimelineBox({
         ? `, did in ${parts.length} parts`
         : `, did ${toClock(parts[0]!.start)}–${toClock(parts[0]!.end)}`
       : "";
+  // Only the part on its own day can be dragged, and then the end moves along.
+  const start = box.start;
+  const moved = wholePlan && day === block.day ? start - wholePlan.start : 0;
+  const times =
+    isPlan && wholePlan
+      ? planTimes(box.entry, {
+          start: wholePlan.start + moved,
+          end: wholePlan.end + moved,
+        })
+      : { from: toClock(start), to: box.isLive ? "now" : toClock(box.end) };
   const words = (
     <>
       <div className="hf-row">
@@ -93,7 +100,7 @@ export function TimelineBox({
       </div>
       {showsTimes && (
         <div className={`hf-mono hf-block-times ${fillIn ? styles.besideFillIn : ""}`}>
-          {toClock(start)}–{toClock(start + length)}
+          {times.from}–{times.to}
           {did}
         </div>
       )}
@@ -177,7 +184,7 @@ export function TimelineBox({
         aria-label={[
           block.name,
           label,
-          `${toClock(box.start)} to ${box.isLive ? "now" : toClock(box.end)}`,
+          `${times.from} to ${times.to}`,
           box.spoken,
         ]
           .filter(Boolean)

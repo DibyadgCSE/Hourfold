@@ -1,5 +1,5 @@
 import { addDays, type Day } from "./dates";
-import { MINUTES_IN_DAY } from "./time";
+import { endAfter, MINUTES_IN_DAY } from "./time";
 
 /**
  * A moment is in milliseconds, the same everywhere. What the clock on the wall
@@ -44,7 +44,7 @@ export function wallClock(moment: Moment, timeZone: string) {
   };
 }
 
-/** The moment when the clock showed this time. 1440 is the end of the day. */
+/** The moment when the clock showed this time. Past 1440 is the next day. */
 export function momentAt(day: Day, minute: number, timeZone: string): Moment {
   const wanted = Date.parse(`${day}T00:00:00Z`) + minute * 60_000;
   const shownAt = (moment: Moment) => {
@@ -95,22 +95,11 @@ export function partOn(day: Day, recording: Timed, now: Moment) {
   };
 }
 
-/** Longer than this, an end before the start is a slip, not a late night. */
-const LONGEST_NIGHT = 12 * 60;
-
-/**
- * Turns the two times of a form into moments. An end that is earlier on the
- * clock is after midnight, unless that would make it unlikely long.
- */
+/** Turns the two times of a form into moments. The end can be after midnight. */
 export function momentsBetween(day: Day, start: number, end: number, timeZone: string) {
-  const isNextDay = end <= start;
-  if (isNextDay && end + MINUTES_IN_DAY - start > LONGEST_NIGHT) return null;
-  return {
-    start: momentAt(day, start, timeZone),
-    end: isNextDay
-      ? momentAt(addDays(day, 1), end, timeZone)
-      : momentAt(day, end, timeZone),
-  };
+  const until = endAfter(start, end);
+  if (until === null) return null;
+  return { start: momentAt(day, start, timeZone), end: momentAt(day, until, timeZone) };
 }
 
 /** The first moment after `start` when the clock showed this time. */

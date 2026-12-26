@@ -54,9 +54,9 @@ export type Report = {
  * How much of a plan counts by now. A plan that is still going on counts as far
  * as it got, so the comparison is fair in the middle of a day.
  */
-function plannedSoFar({ block, plan, recordings }: Entry, now: DayNow) {
-  if (!plan || block.day > now.today) return 0;
-  if (block.day < now.today) return plan.end - plan.start;
+function plannedSoFar({ day, plan, recordings }: Entry, now: DayNow) {
+  if (!plan || day > now.today) return 0;
+  if (day < now.today) return plan.end - plan.start;
   const isAnswered = recordings.some(({ ended_at }) => ended_at !== null);
   const reached = isAnswered ? plan.end : Math.min(plan.end, now.minute);
   return Math.max(0, reached - plan.start);
@@ -72,14 +72,11 @@ type Label = { key: string | null; name: string };
 export function reportOn({
   rows,
   days,
-  dayEnd,
   now,
   labelOf,
 }: {
   rows: Rows;
   days: Day[];
-  /** The end of the person's own day, in minutes after midnight. */
-  dayEnd: number;
   now: DayNow;
   labelOf: (block: BlockRow) => Label;
 }): Report {
@@ -120,7 +117,7 @@ export function reportOn({
       .filter((blank) => blank.day === day && !blank.deleted_at)
       .map(({ from_minute, to_minute }) => ({ start: from_minute, end: to_minute }));
     const open = [
-      ...gapsOn(day, entries, blanks, dayEnd, now),
+      ...gapsOn(day, entries, blanks, now),
       ...entries.flatMap((entry) => (isUnanswered(entry, now) ? [entry.plan!] : [])),
     ];
     return { day, minutes: add(open.map(({ start, end }) => end - start)) };
@@ -232,7 +229,8 @@ function changesIn(entries: Entry[]): BlockChange[] {
         !isRunning && (recordings.length > 0 || block.skipped),
     )
     .map((entry) => {
-      const length = entry.plan ? entry.plan.end - entry.plan.start : 0;
+      const plan = entry.wholePlan;
+      const length = plan ? plan.end - plan.start : 0;
       return { entry, length, change: Math.round(entry.minutes - length) };
     })
     .filter(({ change }) => Math.abs(change) >= WORTH_TELLING)

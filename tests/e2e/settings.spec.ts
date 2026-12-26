@@ -11,36 +11,20 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
 });
 
-test("changes to the day are saved and can be undone", async ({ page }) => {
-  await page.getByLabel("Starts at").fill("09:30");
-  await page.getByLabel("Starts at").blur();
+test("the start of the week is saved and can be undone", async ({ page }) => {
+  await expect(page.getByLabel("Starts at")).toHaveCount(0);
+  await page.getByLabel("Week starts on").selectOption("Saturday");
   await expect(page.getByText("Settings saved")).toBeVisible();
-  expect((await savedFor(person.id)).profile).toMatchObject({ day_start: 570 });
+  expect((await savedFor(person.id)).profile).toMatchObject({ week_starts_on: 6 });
 
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(page.getByText("Settings changed back")).toBeVisible();
-  await expect(page.getByLabel("Starts at")).toHaveValue("08:00");
-  expect((await savedFor(person.id)).profile).toMatchObject({ day_start: 480 });
+  await expect(page.getByLabel("Week starts on")).toHaveValue("1");
 
-  await page.getByLabel("Week starts on").selectOption("Saturday");
+  await page.getByLabel("Week starts on").selectOption("Sunday");
   await expect(page.getByText("Settings saved")).toBeVisible();
   await page.reload();
-  await expect(page.getByLabel("Week starts on")).toHaveValue("6");
-});
-
-test("a day that ends before it starts is refused", async ({ page }) => {
-  await page.getByLabel("Ends at").fill("07:00");
-  await page.getByLabel("Ends at").blur();
-  await expect(page.getByText("Your day needs to end after it starts.")).toBeVisible();
-  await expect(page.getByLabel("Ends at")).toHaveValue("22:00");
-});
-
-test("a day can end at midnight", async ({ page }) => {
-  await page.getByLabel("Ends at").fill("00:00");
-  await page.getByLabel("Ends at").blur();
-  await expect(page.getByText("Settings saved")).toBeVisible();
-  await expect(page.getByLabel("Ends at")).toHaveValue("00:00");
-  expect((await savedFor(person.id)).profile).toMatchObject({ day_end: 1440 });
+  await expect(page.getByLabel("Week starts on")).toHaveValue("0");
 });
 
 test("areas can be added, renamed, removed and brought back", async ({ page }) => {
