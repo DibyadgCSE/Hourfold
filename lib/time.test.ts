@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { duration, fromClock, fromEndClock, readTyped, toClock, toEndField, toField } from "./time";
+import { duration, endAfter, fromClock, fromEndClock, readTyped, toClock, toEndField, toField } from "./time";
 
 describe("clock times", () => {
   it.each([
@@ -46,6 +46,16 @@ describe("clock times", () => {
     expect(fromEndClock("22:00")).toBe(1320);
     expect(toField(1440)).toBe("00:00");
     expect(toClock(1440)).toBe("24:00");
+  });
+
+  it("takes an early end as on the next day, within reason", () => {
+    expect(endAfter(1290, 1320)).toBe(1320);
+    expect(endAfter(1290, 60)).toBe(1500);
+    expect(endAfter(1290, 1440)).toBe(1440);
+    expect(endAfter(1200, 480)).toBe(1920);
+    expect(endAfter(1200, 481)).toBeNull();
+    expect(endAfter(600, 540)).toBeNull();
+    expect(toEndField(1500)).toBe("01:00");
   });
 
   it("writes durations", () => {

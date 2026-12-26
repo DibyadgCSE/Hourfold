@@ -8,6 +8,9 @@
   font-size: 0.9375rem;
   color: var(--blue);
 }
+.hint {
+  padding-top: 6px;
+}
 .problem {
   padding-top: 6px;
   font-size: 0.875rem;

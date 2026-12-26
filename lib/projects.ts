@@ -1,6 +1,6 @@
 import { addDays, daysBetween, shortDay, startOfWeek, type Day } from "./dates";
 import type { BlockRow, ProjectRow, RecordingRow, Rows, TaskRow } from "./day-rows";
-import type { DayNow } from "./day-view";
+import { isPlanOver, type DayNow } from "./day-view";
 import { endOf, momentAt, partOn, startOf } from "./moments";
 
 export type Planned = { name: string; day: Day; start: number };
@@ -59,11 +59,8 @@ function recordingsByBlock(rows: Rows) {
 
 /** The plan of a block that is still to be done, or null. */
 function planAhead(block: BlockRow, recordings: RecordingRow[], now: DayNow): Planned | null {
-  if (block.plan_start === null || block.plan_end === null) return null;
-  if (recordings.length || block.skipped) return null;
-  const isOver =
-    block.day < now.today || (block.day === now.today && block.plan_end <= now.minute);
-  return isOver ? null : { name: block.name, day: block.day, start: block.plan_start };
+  if (block.plan_start === null || recordings.length || block.skipped) return null;
+  return isPlanOver(block, now) ? null : { name: block.name, day: block.day, start: block.plan_start };
 }
 
 const earlier = (a: Planned | null, b: Planned | null) => {

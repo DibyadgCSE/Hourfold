@@ -231,6 +231,16 @@ describe("rules for the data", () => {
     ).rejects.toThrow(/check constraint/);
   });
 
+  it("takes a plan that ends on the next day, up to 24 hours long", async () => {
+    const { blocks } = await insertExample(ana);
+    const planned = (plan_start: number, plan_end: number) =>
+      insert(ana, "blocks", { ...blocks, id: randomUUID(), plan_start, plan_end });
+    await planned(1290, 1500);
+    await planned(1290, 2730);
+    await expect(planned(1290, 2731)).rejects.toThrow(/plan_ends_after_it_starts/);
+    await expect(planned(1440, 1500)).rejects.toThrow(/plan_ends_after_it_starts/);
+  });
+
   it("refuses a plan with only a start", async () => {
     const { blocks } = await insertExample(ana);
     await expect(

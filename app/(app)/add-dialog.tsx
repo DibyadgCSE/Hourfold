@@ -257,7 +257,12 @@ export function AddDialog({
               error={problems.day}
               onChange={({ target }) => setDayField(target.value)}
             />
-            <TimeRow times={times} onChange={setPicked} problem={problems.time} />
+            <TimeRow
+              times={times}
+              day={isDay(dayField) ? dayField : null}
+              onChange={setPicked}
+              problem={problems.time}
+            />
           </>
         )}
         <FormFailure>{failure}</FormFailure>

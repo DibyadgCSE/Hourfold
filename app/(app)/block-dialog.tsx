@@ -4,12 +4,12 @@ import { useState } from "react";
 import { Dialog } from "@/components/dialog";
 import { Field } from "@/components/field";
 import { now } from "@/lib/clock";
-import { isDay, type Day } from "@/lib/dates";
+import { addDays, daysBetween, isDay, type Day } from "@/lib/dates";
 import type { BlockRow, Changes, RecordingRow } from "@/lib/day-rows";
-import { isUnanswered, type Entry } from "@/lib/day-view";
+import { isUnanswered, planOn, type Entry } from "@/lib/day-view";
 import { deviceTimeZone, momentAt, momentsBetween, wallClock } from "@/lib/moments";
 import { taskOf } from "@/lib/projects";
-import { fromClock, toEndField, toField } from "@/lib/time";
+import { fromClock, MINUTES_IN_DAY, toEndField, toField } from "@/lib/time";
 import { useDay, useDayStore } from "./day-store";
 import {
   END_FIRST,
@@ -109,7 +109,7 @@ function BlockForm({
   minute: number;
   onClose: () => void;
 }) {
-  const { block, plan, recordings, isRunning } = entry;
+  const { block, wholePlan: plan, recordings, isRunning } = entry;
   const { rows, saveForm } = useDayStore();
   const { startBlock } = useRecording();
   const [name, setName] = useState(block.name);
@@ -131,6 +131,7 @@ function BlockForm({
     useFormState<Problems>(onClose);
 
   const canRecord = isDay(dayField) && dayField <= today;
+  const canStart = block.day === today || planOn(today, block) !== null;
 
   function addStretch() {
     calm();
@@ -170,7 +171,11 @@ function BlockForm({
     const changed: NonNullable<Changes["recordings"]> = [];
     if (isDay(day)) {
       for (const stretch of stretches) {
-        const result = readStretch(stretch, day, day !== block.day);
+        const result = readStretch(
+          stretch,
+          dayOfStretch(stretch, day, block.day, planTimes),
+          day !== block.day,
+        );
         if ("at" in result) wrong[stretch.id] = result;
         else if (stretch.recording) {
           if (Object.keys(result).length) changed.push({ id: stretch.id, ...result });
@@ -260,6 +265,7 @@ function BlockForm({
           <TimeRow
             labels={{ from: "Planned from", to: "to" }}
             times={planTimes}
+            day={isDay(dayField) ? dayField : null}
             onChange={setPlanTimes}
             problem={problems.plan}
           />
@@ -269,6 +275,12 @@ function BlockForm({
             key={stretch.id}
             labels={{ from: "Did from", to: "to" }}
             times={stretch.times}
+            day={
+              isDay(dayField)
+                ? dayOfStretch(stretch, dayField, block.day, planTimes)
+                : null
+            }
+            formDay={isDay(dayField) ? dayField : null}
             isRunning={stretch.isRunning}
             problem={problems.stretches?.[stretch.id]}
             onChange={(times) =>
@@ -295,7 +307,7 @@ function BlockForm({
             )}
           </TimeRow>
         ))}
-        {(canRecord || block.day === today) && (
+        {(canRecord || canStart) && (
           <div className={styles.more}>
             {canRecord && (
               <button
@@ -307,7 +319,7 @@ function BlockForm({
                 {stretches.length ? "Add another stretch" : "Add the time I did it"}
               </button>
             )}
-            {!isRunning && block.day === today && (
+            {!isRunning && canStart && (
               <button
                 type="button"
                 className={`hf-btn ${styles.start}`}
@@ -351,6 +363,26 @@ function BlockForm({
       </form>
     </Dialog>
   );
+}
+
+/**
+ * The day a stretch started. One that was recorded keeps its distance to the
+ * block's day. A new one can be in the part of the plan after midnight.
+ */
+function dayOfStretch(
+  { recording, times }: Stretch,
+  day: Day,
+  blockDay: Day,
+  planTimes: Times | null,
+): Day {
+  if (recording) {
+    const started = wallClock(Date.parse(recording.started_at), recording.time_zone).day;
+    return addDays(day, daysBetween(blockDay, started));
+  }
+  const plan = planTimes && readPlan(planTimes);
+  const start = fromClock(times.from);
+  if (!plan || plan.problem || start === null) return day;
+  return start < plan.start && start <= plan.end - MINUTES_IN_DAY ? addDays(day, 1) : day;
 }
 
 /** The columns to change for one stretch, or what is wrong with its times. */

@@ -16,7 +16,7 @@ import {
   LabelField,
   noLabel,
   notYet,
-  readPlan,
+  readTimes,
   TimeRow,
   timesOf,
   useFormState,
@@ -52,7 +52,7 @@ export function GapDialog({
     const found: Partial<Problems> = {};
     const typed = name.trim();
     if (!typed) found.name = "Give it a name, or leave it blank.";
-    const span = readPlan(times);
+    const span = readTimes(times);
     const moments = span.problem
       ? null
       : momentsBetween(day, span.start, span.end, deviceTimeZone());
@@ -84,8 +84,12 @@ export function GapDialog({
   }
 
   function leaveBlank() {
-    const span = readPlan(times);
+    const span = readTimes(times);
     if (span.problem) return refuse({ time: span.problem });
+    if (span.end <= span.start) {
+      const words = "Time that is left blank needs to end on the same day.";
+      return refuse({ time: { at: "to", words } });
+    }
     return run("blank", () =>
       saveForm({
         changes: {
@@ -110,7 +114,7 @@ export function GapDialog({
           void submit();
         }}
       >
-        <TimeRow times={times} onChange={setTimes} problem={problems.time} />
+        <TimeRow times={times} day={day} onChange={setTimes} problem={problems.time} />
         <Field
           label="What"
           placeholder="Type a name"

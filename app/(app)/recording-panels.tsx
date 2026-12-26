@@ -4,8 +4,9 @@ import { useNowInSeconds } from "@/components/use-now";
 import { dayOf, dayWord } from "@/lib/dates";
 import { now } from "@/lib/clock";
 import type { RecordingRow } from "@/lib/day-rows";
+import { planOf, planOn } from "@/lib/day-view";
 import { startOf, stopwatch, wallClock } from "@/lib/moments";
-import { toClock } from "@/lib/time";
+import { toClock, toEndField } from "@/lib/time";
 import { useDialogs } from "./dialogs";
 import styles from "./recording-panels.module.css";
 import { useLabel } from "./use-label";
@@ -57,9 +58,9 @@ export function RecordingPanel({ isLarge = false }: { isLarge?: boolean }) {
     labelOf(block),
     isFromEarlierDay
       ? sinceWords(recording)
-      : block.plan_end !== null &&
-        block.day === startedOn &&
-        `planned until ${toClock(block.plan_end)}`,
+      : startedOn !== null &&
+        planOn(startedOn, block) !== null &&
+        `planned until ${toEndField(planOf(block)!.end)}`,
   ].filter(Boolean);
   return (
     <section

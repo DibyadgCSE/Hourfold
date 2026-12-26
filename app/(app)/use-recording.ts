@@ -3,6 +3,7 @@
 import { now } from "@/lib/clock";
 import { dayOf, type Day } from "@/lib/dates";
 import type { BlockRow, Changes, RecordingRow } from "@/lib/day-rows";
+import { planOf } from "@/lib/day-view";
 import {
   deviceTimeZone,
   endOf,
@@ -87,7 +88,9 @@ export function useRecording() {
       void stop(recording, block.name, `Stopped ${block.name} at ${passed}`);
     },
 
-    didAsPlanned: (block: BlockRow, plan: { start: number; end: number }) => {
+    didAsPlanned: (block: BlockRow) => {
+      const plan = planOf(block);
+      if (!plan) return;
       const zone = deviceTimeZone();
       void save({
         changes: {

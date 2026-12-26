@@ -24,10 +24,23 @@ export function fromEndClock(value: string) {
   return minutes === 0 ? MINUTES_IN_DAY : minutes;
 }
 
+/** Longer than this, an end before the start is a slip, not a late night. */
+const LONGEST_NIGHT = 12 * 60;
+
+/**
+ * An end that is earlier on the clock than the start is on the next day, where
+ * the minutes keep counting: 01:00 is 1500. Null when that is unlikely long.
+ */
+export function endAfter(start: number, end: number) {
+  if (end > start) return end;
+  const nextDay = end + MINUTES_IN_DAY;
+  return nextDay - start <= LONGEST_NIGHT ? nextDay : null;
+}
+
 /** What to put in a time field. */
 export const toField = (minutes: number) => toClock(minutes % MINUTES_IN_DAY);
 
-/** The same when something ends: midnight goes in as 24:00. */
+/** The same when something ends, also on the next day. Midnight is 24:00. */
 export const toEndField = (minutes: number) =>
   toClock(minutes % MINUTES_IN_DAY || MINUTES_IN_DAY);
 

@@ -118,6 +118,22 @@ describe("reportOn", () => {
     });
   });
 
+  it("splits a plan over midnight between the days, and tells it once", () => {
+    const told = [
+      { name: "film", plan: "21:30-25:00", did: "21:30-00:30", day: YESTERDAY },
+    ];
+    const both = report(told, { days: [YESTERDAY, DAY] });
+    expect(both).toMatchObject({ planned: 210, recorded: 180, unplanned: 0 });
+    expect(both.progress).toMatchObject({ planned: 210, done: 180 });
+    expect(both.days).toEqual([
+      { day: YESTERDAY, planned: 150, recorded: 150 },
+      { day: DAY, planned: 60, recorded: 30 },
+    ]);
+    expect(both.changes).toMatchObject([
+      { about: "Planned 3h 30m, did 3h", words: "30m less" },
+    ]);
+  });
+
   it("splits time over midnight between the days", () => {
     const told = [
       {

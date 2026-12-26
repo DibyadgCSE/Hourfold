@@ -4,10 +4,11 @@ import { useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { TimeField } from "@/components/time-field";
 import { now } from "@/lib/clock";
-import { addDays, dayOf, shortDay } from "@/lib/dates";
+import { addDays, dayOf, shortDay, type Day } from "@/lib/dates";
 import { wallClock, type Moment } from "@/lib/moments";
 import {
   MINUTES_IN_DAY,
+  endAfter,
   fromClock,
   fromEndClock,
   toClock,
@@ -35,15 +36,16 @@ export const timesOf = ({ start, end }: Span): Times => ({
 export function withFrom(times: Times, from: string): Times {
   const start = fromClock(from);
   if (start === null) return { ...times, from };
-  const end = Math.min(MINUTES_IN_DAY, start + times.length);
-  return { ...times, from, to: toEndField(end) };
+  const end = start + times.length;
+  const isTooLong = end > MINUTES_IN_DAY && endAfter(start, end - MINUTES_IN_DAY) === null;
+  return { ...times, from, to: toEndField(isTooLong ? MINUTES_IN_DAY : end) };
 }
 
 export function withTo(times: Times, to: string): Times {
   const start = fromClock(times.from);
   const end = fromEndClock(to);
-  const length = start !== null && end !== null ? end - start : 0;
-  return { ...times, to, length: length > 0 ? length : times.length };
+  const until = start !== null && end !== null ? endAfter(start, end) : null;
+  return { ...times, to, length: until !== null ? until - start! : times.length };
 }
 
 export const noLabel: Label = { project_id: null, area_id: null };
@@ -58,23 +60,33 @@ export function notYet(end: Moment, timeZone: string) {
   return `${toClock(minute)} ${when} has not happened yet.`;
 }
 
+type ReadTimes = (Span & { problem?: undefined }) | { problem: TimeProblem };
+
 /** The two times in minutes, or which one is missing. */
-export function readTimes(
-  times: Times,
-): (Span & { problem?: undefined }) | { problem: TimeProblem } {
+export function readTimes(times: Times): ReadTimes {
   const start = fromClock(times.from);
   const end = fromEndClock(times.to);
   if (start !== null && end !== null) return { start, end };
   return { problem: { at: start === null ? "from" : "to", words: "Fill in both times, such as 09:30." } };
 }
 
-/** The same for a plan, which stays inside its day. */
-export function readPlan(times: Times) {
+/** The same for a plan. One that ends on the next day has an end past 1440. */
+export function readPlan(times: Times): ReadTimes {
   const read = readTimes(times);
-  if (!read.problem && read.end <= read.start) {
-    return { problem: { at: "to", words: END_FIRST } satisfies TimeProblem };
+  if (read.problem) return read;
+  const end = endAfter(read.start, read.end);
+  if (end === null) {
+    return { problem: { at: "to", words: END_FIRST } };
   }
-  return read;
+  return { start: read.start, end };
+}
+
+/** Says which day the times are on, where the form's own day does not. */
+function dayHint(times: Times, day: Day, formDay: Day, isRunning: boolean) {
+  const read = readPlan(times);
+  const endsNextDay = !isRunning && !read.problem && read.end > MINUTES_IN_DAY;
+  if (endsNextDay) return `Ends the next day, ${shortDay(addDays(day, 1))}`;
+  return day === formDay ? null : `On the next day, ${shortDay(day)}`;
 }
 
 export function TimeRow({
@@ -83,6 +95,8 @@ export function TimeRow({
   onChange,
   problem,
   isRunning = false,
+  day,
+  formDay = day,
   children,
 }: {
   labels?: { from: string; to: string };
@@ -91,14 +105,20 @@ export function TimeRow({
   problem?: TimeProblem;
   /** Shows that there is no end yet. */
   isRunning?: boolean;
+  /** The day it starts. Null while none is filled in. */
+  day: Day | null;
+  /** The day in the form, when that can be another one. */
+  formDay?: Day | null;
   /** A button beside the fields. */
   children?: React.ReactNode;
 }) {
   const problemId = useId();
+  const hintId = useId();
+  const hint = day && formDay && dayHint(times, day, formDay, isRunning);
   const input = (at: "from" | "to") => ({
     value: times[at],
     "aria-invalid": problem?.at === at ? true : undefined,
-    "aria-describedby": problem?.at === at ? problemId : undefined,
+    "aria-describedby": problem?.at === at ? problemId : hint ? hintId : undefined,
   });
   return (
     <div>
@@ -125,6 +145,11 @@ export function TimeRow({
         )}
         {children}
       </div>
+      {hint && (
+        <p className={`hf-small ${styles.hint}`} id={hintId}>
+          {hint}
+        </p>
+      )}
       {problem && (
         <p className={styles.problem} id={problemId} role="alert">
           {problem.words}

@@ -22,6 +22,10 @@ const DRAG_FROM = 4;
 /** The least height for the one line of words in a gap. */
 const GAP_WORDS = 20;
 
+/** All of it, also the part after midnight. */
+const planLength = ({ wholePlan }: Entry) =>
+  wholePlan ? wholePlan.end - wholePlan.start : 0;
+
 type Drag = { key: string; start: number };
 
 /** Follows a mouse or pen from the moment it is pressed on a block. */
@@ -48,11 +52,11 @@ function useDragging(minuteAt: (clientY: number) => number) {
     setDrag(null);
   }
 
-  function move({ entry, start: before, end }: Box, start: number) {
+  function move({ entry }: Box, start: number) {
     const { block } = entry;
     void save({
       changes: {
-        blocks: [{ id: block.id, plan_start: start, plan_end: start + end - before }],
+        blocks: [{ id: block.id, plan_start: start, plan_end: start + planLength(entry) }],
       },
       saved: `${block.name} moved to ${toClock(start)}`,
       undone: `${block.name} moved back`,
@@ -78,13 +82,15 @@ function useDragging(minuteAt: (clientY: number) => number) {
         event.currentTarget.setPointerCapture(event.pointerId);
         skipClick.current = true;
       }
-      const { start, end } = pressed.box;
+      const length = planLength(pressed.box.entry);
+      const isLate = pressed.box.entry.wholePlan!.end > MINUTES_IN_DAY;
       setDrag({
         key: box.key,
         start: snapStart(
           minuteAt(event.clientY) - pressed.grabbedAt,
-          end - start,
-          WHOLE_DAY,
+          length,
+          // One that already goes on after midnight only has to start today.
+          isLate ? { start: 0, end: MINUTES_IN_DAY - 15 + length } : WHOLE_DAY,
         ),
       });
     },
@@ -243,23 +249,29 @@ export function Timeline({
             );
           }
           const { entry, column, columns } = box;
-          const { block, plan, recordings } = entry;
+          const { block, recordings } = entry;
           const isDragged = drag?.key === box.key;
-          const start = isDragged ? drag.start : box.start;
+          const shown = isDragged
+            ? {
+                ...box,
+                start: drag.start,
+                end: Math.min(MINUTES_IN_DAY, drag.start + planLength(entry)),
+              }
+            : box;
           const open = () => openDialog({ kind: "block", blockId: block.id });
           const isAsking = box.kind === "plan" && isUnanswered(entry, dayNow);
           const toFill = inOrder.find(({ gap }) => gap?.inside === box)?.gap;
           // Once something is recorded, moving the plan would change history.
-          const canDrag = box.kind === "plan" && !recordings.length;
+          const canDrag =
+            box.kind === "plan" && !recordings.length && block.day === day;
           return (
             <TimelineBox
               key={box.key}
-              box={box}
-              start={start}
+              box={shown}
               hourHeight={HOUR_HEIGHT}
               isDragged={isDragged}
               style={{
-                top: y(start) + 1,
+                top: y(shown.start) + 1,
                 left: `${(100 * column) / columns}%`,
                 width: `calc(${100 / columns}% - ${columns > 1 ? 4 : 0}px)`,
               }}
@@ -270,20 +282,18 @@ export function Timeline({
                 },
               }}
               answers={
-                isAsking &&
-                plan && (
+                isAsking && (
                   <PlanAnswers
                     name={block.name}
-                    onDid={() => didAsPlanned(block, plan)}
+                    onDid={() => didAsPlanned(block)}
                     onChange={open}
                     onSkip={() => skip(block)}
                   />
                 )
               }
               shortAnswer={
-                isAsking &&
-                plan && (
-                  <DidIt name={block.name} onDid={() => didAsPlanned(block, plan)} />
+                isAsking && (
+                  <DidIt name={block.name} onDid={() => didAsPlanned(block)} />
                 )
               }
               fillIn={

@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { mergeRows, noRows, type BlockRow, type RecordingRow } from "./day-rows";
-import { boxesFor, entriesOn, gapsOn, isUnanswered, plansAhead } from "./day-view";
+import {
+  boxesFor,
+  entriesOn,
+  gapsOn,
+  isUnanswered,
+  planTimes,
+  plansAhead,
+} from "./day-view";
 
 const DAY = "2026-12-22";
 const clock = (time: string) => {
@@ -137,6 +144,85 @@ describe("boxesFor", () => {
     expect(boxes.map(({ column, columns }) => [column, columns])).toEqual([
       [0, 2],
       [1, 2],
+    ]);
+  });
+});
+
+describe("a plan over midnight", () => {
+  const EVENING = "2026-12-21";
+  const NIGHT = DAY;
+  const film = (did: [string, string | null][] = [], skipped = false) => {
+    const saved = { updated_at: "1", deleted_at: null };
+    return mergeRows(noRows, {
+      blocks: [
+        {
+          ...saved,
+          id: "Film",
+          name: "Film",
+          day: EVENING,
+          project_id: null,
+          area_id: null,
+          task_id: null,
+          plan_start: clock("21:30"),
+          plan_end: clock("25:00"),
+          skipped,
+        },
+      ],
+      recordings: did.map(([started_at, ended_at], i) => ({
+        ...saved,
+        id: String(i),
+        block_id: "Film",
+        started_at,
+        ended_at,
+        time_zone: "UTC",
+      })),
+    });
+  };
+  const on = (day: string, rows = film(), then = now) =>
+    boxesFor(entriesOn(rows, day, then), then).map(({ entry, start, end, note }) => {
+      const { from, to } = planTimes(entry, entry.wholePlan!);
+      return `${start / 60}-${end / 60} ${from}-${to} ${note}`.trim();
+    });
+  const nowAt = (time: string) => ({
+    moment: Date.parse(at(time)),
+    today: DAY,
+    minute: clock(time),
+  });
+
+  it("shows on both days, and on no other", () => {
+    expect(on(EVENING)).toEqual(["21.5-24 21:30-01:00 on 22 Dec not recorded"]);
+    expect(on(NIGHT)).toEqual(["0-1 21:30 on 21 Dec-01:00 not recorded"]);
+    expect(entriesOn(film(), "2026-12-20", now)).toEqual([]);
+    expect(entriesOn(film(), "2026-12-23", now)).toEqual([]);
+  });
+
+  it("only asks what happened once all of it is over", () => {
+    for (const [time, isAsked] of [
+      ["00:59", false],
+      ["01:00", true],
+    ] as const) {
+      const then = nowAt(time);
+      for (const day of [EVENING, NIGHT]) {
+        const [entry] = entriesOn(film(), day, then);
+        expect(isUnanswered(entry!, then)).toBe(isAsked);
+      }
+    }
+  });
+
+  it("measures what was done against all of it", () => {
+    const whole = film([[at("21:30", EVENING), at("01:00")]]);
+    expect(on(EVENING, whole)).toEqual(["21.5-24 21:30-01:00 on 22 Dec 3h 30m"]);
+    expect(on(NIGHT, whole)).toEqual(["0-1 21:30 on 21 Dec-01:00 3h 30m"]);
+
+    const early = film([[at("21:30", EVENING), at("23:00", EVENING)]]);
+    expect(on(NIGHT, early)).toEqual(["0-1 21:30 on 21 Dec-01:00 1h 30m"]);
+  });
+
+  it("leaves nothing to fill in under it", () => {
+    const rows = film([], true);
+    expect(gapsOn(EVENING, entriesOn(rows, EVENING, now), [], now)).toEqual([]);
+    expect(gapsOn(NIGHT, entriesOn(rows, NIGHT, now), [], now)).toEqual([
+      { start: 60, end: now.minute },
     ]);
   });
 });
