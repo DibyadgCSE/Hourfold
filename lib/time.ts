@@ -44,9 +44,9 @@ export const toField = (minutes: number) => toClock(minutes % MINUTES_IN_DAY);
 export const toEndField = (minutes: number) =>
   toClock(minutes % MINUTES_IN_DAY || MINUTES_IN_DAY);
 
-/** Reads "9", "930", "9:30" and "0930" as a time such as "09:30", or null. */
+/** Reads "9", "9:", "930", "9:30" and "0930" as a time such as "09:30", or null. */
 export function readTyped(text: string, isEnd = false) {
-  const match = /^(\d{1,2})(?:[:.]?(\d{2}))?$/.exec(text.trim());
+  const match = /^(\d{1,2})[:.]?(\d{2})?$/.exec(text.trim());
   if (!match) return null;
   const clock = `${match[1]!.padStart(2, "0")}:${match[2] ?? "00"}`;
   const minutes = isEnd ? fromEndClock(clock) : fromClock(clock);

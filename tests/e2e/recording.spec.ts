@@ -314,11 +314,30 @@ test.describe("on a device that uses AM and PM", () => {
     await page.keyboard.type("2500");
     await from.focus();
     // What cannot be a time stays there to be corrected.
-    await expect(to).toHaveValue("2500");
+    await expect(to).toHaveValue("25:00");
     await dialog.getByRole("button", { name: "Add block" }).click();
     await expect(dialog.getByText("Fill in both times, such as 09:30.")).toBeVisible();
     await expect(to).toBeFocused();
+    // The ":" stays, whatever is deleted.
+    await page.keyboard.press("End");
+    for (const left of ["25:0", "25:", "2:", ":", ":"]) {
+      await page.keyboard.press("Backspace");
+      await expect(to).toHaveValue(left);
+    }
+    await page.keyboard.type("2315");
+    await expect(to).toHaveValue("23:15");
+    // Changes one digit of the hour, and the cursor stays there.
+    await page.keyboard.press("Home");
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Delete");
+    await expect(to).toHaveValue("2:15");
+    await page.keyboard.type("2");
+    await expect(to).toHaveValue("22:15");
+    await to.selectText();
+    await page.keyboard.press("Delete");
+    await expect(to).toHaveValue(":");
     await page.keyboard.type("24");
+    await expect(to).toHaveValue("24:");
     await page.keyboard.press("Enter");
     await expect(block(page, "Read")).toHaveAccessibleName("Read, 22:30 to 24:00, planned");
   });

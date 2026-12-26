@@ -18,6 +18,7 @@ describe("clock times", () => {
 
   it.each([
     ["9", "09:00"],
+    ["9:", "09:00"],
     ["930", "09:30"],
     ["0930", "09:30"],
     ["9:30", "09:30"],
@@ -27,7 +28,7 @@ describe("clock times", () => {
     expect(readTyped(typed)).toBe(clock);
   });
 
-  it.each(["", "13:", "1:5", "2400", "1260", "1 pm"])("cannot read %j", (typed) => {
+  it.each(["", ":", ":30", "1:5", "2400", "1260", "1 pm"])("cannot read %j", (typed) => {
     expect(readTyped(typed)).toBeNull();
   });
 
