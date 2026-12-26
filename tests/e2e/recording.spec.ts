@@ -331,7 +331,9 @@ test("a late evening shows on both days", async ({ page }) => {
   await openToday(page, person);
   await expect(block(page, "Film")).toHaveAccessibleName(/00:00 to 00:45, done, 45m$/);
   await page.getByRole("link", { name: "Previous day" }).click();
-  await expect(block(page, "Film")).toHaveAccessibleName(/23:00 to 24:00, done, 1h$/);
+  await expect(block(page, "Film")).toHaveAccessibleName(
+    `Film, Unplanned, 23:00 to 00:45 on ${shortDay(TODAY).slice(4)}, done, 1h 45m`,
+  );
   await block(page, "Film").click();
   await page.getByRole("dialog").getByLabel("to", { exact: true }).fill("00:30");
   await page.getByRole("button", { name: "Save changes" }).click();

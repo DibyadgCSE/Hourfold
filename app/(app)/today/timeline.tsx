@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { Day } from "@/lib/dates";
+import { addDays, dayAndMonth, type Day } from "@/lib/dates";
 import { MORNING, opensAt, snapStart, type Span } from "@/lib/day-plan";
 import { boxesFor, isUnanswered, type Box, type DayNow, type Entry } from "@/lib/day-view";
 import { duration, MINUTES_IN_DAY, toClock } from "@/lib/time";
@@ -13,8 +13,10 @@ import { DidIt, PlanAnswers, TimelineBox, wordsHeight } from "./timeline-box";
 import styles from "./today.module.css";
 
 const HOUR_HEIGHT = 80;
-const HOURS = MINUTES_IN_DAY / 60;
 const WHOLE_DAY: Span = { start: 0, end: MINUTES_IN_DAY };
+/** What the clock shows, also after midnight. */
+const clockAt = (minute: number) =>
+  toClock(minute > MINUTES_IN_DAY ? minute - MINUTES_IN_DAY : minute);
 const y = (minute: number) => (minute * HOUR_HEIGHT) / 60;
 /** Mouse movement below this is a click. */
 const DRAG_FROM = 4;
@@ -193,7 +195,6 @@ export function Timeline({
   const { didAsPlanned, skip } = useRecording();
   const openDialog = useDialogs();
   const lane = useRef<HTMLDivElement>(null);
-  const now = day === dayNow.today ? dayNow.minute : null;
   const boxes = boxesFor(entries, dayNow);
   const minuteAt = (clientY: number) =>
     ((clientY - lane.current!.getBoundingClientRect().top) / HOUR_HEIGHT) * 60;
@@ -203,7 +204,21 @@ export function Timeline({
     day,
   );
 
-  const height = y(MINUTES_IN_DAY);
+  const shownAt = (box: Box): Box =>
+    drag?.key === box.key
+      ? { ...box, start: drag.start, end: drag.start + planLength(box.entry) }
+      : box;
+  // The day goes on after midnight for as long as one of its blocks does.
+  const lastMinute = Math.max(MINUTES_IN_DAY, ...boxes.map((box) => shownAt(box).end));
+  const hours = Math.ceil(lastMinute / 60);
+  const height = y(hours * 60);
+  const nightMinute = MINUTES_IN_DAY + dayNow.minute;
+  const now =
+    day === dayNow.today
+      ? dayNow.minute
+      : addDays(day, 1) === dayNow.today && nightMinute <= lastMinute
+        ? nightMinute
+        : null;
 
   // In time order, so Tab moves through the day from morning to evening.
   const inOrder = [
@@ -213,12 +228,16 @@ export function Timeline({
 
   return (
     <div className={`hf-tl ${styles.timeline}`} style={{ height: height + 12 }}>
-      {Array.from({ length: HOURS + 1 }, (_, i) => {
+      {Array.from({ length: hours + 1 }, (_, i) => {
         const top = i * HOUR_HEIGHT;
         const hidden = now !== null && Math.abs(top - y(now)) < 20;
         return (
           <div key={i} className="hf-hour" style={{ top }} aria-hidden="true">
-            {!hidden && <span className="hf-mono">{toClock(i * 60)}</span>}
+            {!hidden && <span className="hf-mono">{clockAt(i * 60)}</span>}
+            {/* Whose hours these are. */}
+            {i * 60 === MINUTES_IN_DAY && hours * 60 > MINUTES_IN_DAY && (
+              <span className={styles.nextDay}>{dayAndMonth(addDays(day, 1))}</span>
+            )}
           </div>
         );
       })}
@@ -251,13 +270,7 @@ export function Timeline({
           const { entry, column, columns } = box;
           const { block, recordings } = entry;
           const isDragged = drag?.key === box.key;
-          const shown = isDragged
-            ? {
-                ...box,
-                start: drag.start,
-                end: Math.min(MINUTES_IN_DAY, drag.start + planLength(entry)),
-              }
-            : box;
+          const shown = shownAt(box);
           const open = () => openDialog({ kind: "block", blockId: block.id });
           const isAsking = box.kind === "plan" && isUnanswered(entry, dayNow);
           const toFill = inOrder.find(({ gap }) => gap?.inside === box)?.gap;
@@ -317,7 +330,7 @@ export function Timeline({
             data-now
             aria-hidden="true"
           >
-            <span className="hf-mono">{toClock(now)}</span>
+            <span className="hf-mono">{clockAt(now)}</span>
           </div>
         )}
         {/* Where the page opens when there is no present moment to open at. */}

@@ -190,7 +190,7 @@ describe("a plan over midnight", () => {
   });
 
   it("shows on both days, and on no other", () => {
-    expect(on(EVENING)).toEqual(["21.5-24 21:30-01:00 on 22 Dec not recorded"]);
+    expect(on(EVENING)).toEqual(["21.5-25 21:30-01:00 on 22 Dec not recorded"]);
     expect(on(NIGHT)).toEqual(["0-1 21:30 on 21 Dec-01:00 not recorded"]);
     expect(entriesOn(film(), "2026-12-20", now)).toEqual([]);
     expect(entriesOn(film(), "2026-12-23", now)).toEqual([]);
@@ -211,11 +211,29 @@ describe("a plan over midnight", () => {
 
   it("measures what was done against all of it", () => {
     const whole = film([[at("21:30", EVENING), at("01:00")]]);
-    expect(on(EVENING, whole)).toEqual(["21.5-24 21:30-01:00 on 22 Dec 3h 30m"]);
+    expect(on(EVENING, whole)).toEqual(["21.5-25 21:30-01:00 on 22 Dec 3h 30m"]);
     expect(on(NIGHT, whole)).toEqual(["0-1 21:30 on 21 Dec-01:00 3h 30m"]);
 
     const early = film([[at("21:30", EVENING), at("23:00", EVENING)]]);
     expect(on(NIGHT, early)).toEqual(["0-1 21:30 on 21 Dec-01:00 1h 30m"]);
+  });
+
+  it("draws what was recorded after midnight on the evening too", () => {
+    const inside = (...did: [string, string | null][]) =>
+      boxesFor(entriesOn(film(did), EVENING, now), now).map((box) =>
+        box.inside.map(({ start, end }) => `${start / 60}-${end / 60}`),
+      );
+    expect(inside([at("21:30", EVENING), at("23:00", EVENING)], [at("00:15"), at("00:45")]))
+      .toEqual([["21.5-23", "24.25-24.75"]]);
+    expect(on(EVENING, film([[at("21:30", EVENING), at("01:30")]]))).toEqual([
+      "21.5-25 21:30-01:00 on 22 Dec 4h, 30m over",
+      "25-25.5 21:30-01:00 on 22 Dec 30m past plan",
+    ]);
+    // Done the next morning, or a timer that nobody stopped.
+    expect(on(EVENING, film([[at("09:00"), at("10:00")]]))).toEqual([
+      "21.5-25 21:30-01:00 on 22 Dec done at another time",
+    ]);
+    expect(inside([at("21:30", EVENING), null])).toEqual([["21.5-24"]]);
   });
 
   it("leaves nothing to fill in under it", () => {
