@@ -9,6 +9,9 @@ const adminUrl =
 
 const migrationsFolder = join(process.cwd(), "supabase/migrations");
 
+/** Any number will do, as long as every test file uses the same one. */
+const ROLES_LOCK = 20261226;
+
 /** Creates an empty database, applies every migration, and connects to it. */
 export async function createTestDatabase() {
   const name = `hourfold_test_${randomUUID().replaceAll("-", "")}`;
@@ -28,9 +31,16 @@ export async function createTestDatabase() {
   };
 
   try {
-    await db.query(
-      readFileSync(join(process.cwd(), "tests/db/supabase-shim.sql"), "utf8"),
-    );
+    // Roles belong to the whole server, so test files that start together would
+    // create the same ones. They take turns on the connection they all share.
+    await admin.query("select pg_advisory_lock($1)", [ROLES_LOCK]);
+    try {
+      await db.query(
+        readFileSync(join(process.cwd(), "tests/db/supabase-shim.sql"), "utf8"),
+      );
+    } finally {
+      await admin.query("select pg_advisory_unlock($1)", [ROLES_LOCK]);
+    }
     for (const file of readdirSync(migrationsFolder).sort()) {
       if (file.endsWith(".sql")) {
         await db.query(readFileSync(join(migrationsFolder, file), "utf8"));
