@@ -55,14 +55,21 @@ export function isPlanOver(block: BlockRow, now: DayNow) {
     : isPast(block.day, plan.end, now);
 }
 
-/** When a plan starts and ends, with the date of the one on another day. */
-export function planTimes({ day, block }: Entry, { start, end }: Span) {
-  const from = toClock(start);
-  const to = toEndField(end);
-  if (day !== block.day) return { from: `${from} on ${dayAndMonth(block.day)}`, to };
+/** When something starts and ends, with the date of what is on the next day. */
+export function timesOn(day: Day, { start, end }: Span) {
+  const next = ` on ${dayAndMonth(addDays(day, 1))}`;
   return {
-    from,
-    to: end > MINUTES_IN_DAY ? `${to} on ${dayAndMonth(addDays(day, 1))}` : to,
+    from: start >= MINUTES_IN_DAY ? toClock(start - MINUTES_IN_DAY) + next : toClock(start),
+    to: toEndField(end) + (end > MINUTES_IN_DAY ? next : ""),
+  };
+}
+
+/** When a plan starts and ends, with the date of the one on another day. */
+export function planTimes({ day, block }: Entry, plan: Span) {
+  if (day === block.day) return timesOn(day, plan);
+  return {
+    from: `${toClock(plan.start)} on ${dayAndMonth(block.day)}`,
+    to: toEndField(plan.end),
   };
 }
 
@@ -150,6 +157,33 @@ export function gapsOn(
   return gaps;
 }
 
+/** Time after midnight belongs to the evening before it until noon, at most. */
+const LATEST = 12 * 60;
+
+/**
+ * A block on the day it starts, with all of its plan and what was recorded on it
+ * past midnight, where the minutes keep counting. On the next day, it stays the
+ * part of that day.
+ */
+function pastMidnight(entry: Entry, now: DayNow): Entry {
+  const { day, block, wholePlan } = entry;
+  if (day !== block.day) return entry;
+  const parts = entry.recordings.flatMap((recording): Part[] => {
+    const evening = partOn(day, recording, now.moment);
+    const night = partOn(addDays(day, 1), recording, now.moment);
+    // A timer that ran on into the next day was most likely forgotten.
+    if (!night || night.end > LATEST) return evening ? [{ ...evening, recording }] : [];
+    const start = night.start + MINUTES_IN_DAY;
+    const end = night.end + MINUTES_IN_DAY;
+    if (evening) {
+      const minutes = evening.minutes + night.minutes;
+      return [{ start: evening.start, end, minutes, isLive: night.isLive, recording }];
+    }
+    return wholePlan && start < wholePlan.end ? [{ ...night, start, end, recording }] : [];
+  });
+  return { ...entry, plan: wholePlan, parts };
+}
+
 /** One rectangle on the timeline. */
 export type Box = Span & {
   key: string;
@@ -171,8 +205,12 @@ export type Box = Span & {
 const touches = (plan: Span, part: Span) =>
   part.start < plan.end && part.end > plan.start;
 
-/** Every colour stays in its own box, so time outside a plan gets one too. */
-export function boxesFor(entries: Entry[], now: DayNow): Box[] {
+/**
+ * Every colour stays in its own box, so time outside a plan gets one too. A block
+ * that goes on after midnight has a box that ends past 1440.
+ */
+export function boxesFor(shown: Entry[], now: DayNow): Box[] {
+  const entries = shown.map((entry) => pastMidnight(entry, now));
   type Item = Span & { entry: Entry; part?: Part; drawnAtLeast?: number };
   const items: Item[] = entries.flatMap((entry) => {
     const { plan, parts } = entry;
@@ -233,9 +271,9 @@ function planBox(base: Base, now: DayNow): Box {
   const inside = parts.filter((part) => touches(plan, part));
   const whole = entry.wholePlan!;
   const extra = minutes - (whole.end - whole.start);
-  // On one side of midnight there can be nothing, while the other side has it all.
+  // After midnight there can be nothing, while the evening before has it all.
   const isElsewhere =
-    !inside.length && (parts.length > 0 || whole.end <= MINUTES_IN_DAY);
+    !inside.length && (parts.length > 0 || entry.day === block.day);
   const over = inside.length ? (isRunning ? Math.floor(extra + 0.01) : Math.round(extra)) : 0;
   const overWords = over > 0 ? `, ${duration(over)} over` : "";
 

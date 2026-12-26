@@ -157,6 +157,10 @@
 .timeline {
   margin-top: 24px;
 }
+.timeline .nextDay {
+  top: 9px;
+  white-space: nowrap;
+}
 .open {
   touch-action: manipulation;
 }

@@ -1,6 +1,6 @@
 import { focusPageTitle } from "@/components/focus";
-import { planTimes, type Box } from "@/lib/day-view";
-import { toClock } from "@/lib/time";
+import { planTimes, timesOn, type Box } from "@/lib/day-view";
+import { toClock, toEndField, toField } from "@/lib/time";
 import { useLabel } from "../use-label";
 import styles from "./today.module.css";
 
@@ -72,7 +72,7 @@ export function TimelineBox({
     box.inside.length && !box.entry.isRunning
       ? parts.length > 1
         ? `, did in ${parts.length} parts`
-        : `, did ${toClock(parts[0]!.start)}–${toClock(parts[0]!.end)}`
+        : `, did ${toField(parts[0]!.start)}–${toEndField(parts[0]!.end)}`
       : "";
   // Only the part on its own day can be dragged, and then the end moves along.
   const start = box.start;
@@ -83,7 +83,7 @@ export function TimelineBox({
           start: wholePlan.start + moved,
           end: wholePlan.end + moved,
         })
-      : { from: toClock(start), to: box.isLive ? "now" : toClock(box.end) };
+      : { ...timesOn(day, box), ...(box.isLive && { to: "now" }) };
   const words = (
     <>
       <div className="hf-row">

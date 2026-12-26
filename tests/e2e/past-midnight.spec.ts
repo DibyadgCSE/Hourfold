@@ -52,6 +52,24 @@ test("a plan can end on the next day, and shows on both", async ({ page }) => {
   expect(await savedBlocks(person.id)).toMatchObject([{ plan_end: 1380 }]);
 });
 
+test("the timeline goes on after midnight for as long as a task does", async ({ page }) => {
+  await planBlocks(person.id, [
+    { ...film, day: YESTERDAY },
+    { day: TODAY, name: "Read", plan_start: 900, plan_end: 960 },
+  ]);
+  await openToday(page, person, "00:30");
+  const hours = sheet(page).locator(".hf-hour");
+  await expect(hours).toHaveCount(25);
+  await page.getByRole("link", { name: "Previous day" }).click();
+  await expect(hours).toHaveCount(26);
+  await expect(hours.last()).toHaveText("01:00");
+  await expect(hours.nth(24)).toContainText(words(TODAY));
+  // 21:30 to 01:00 in one piece, with the present moment in it.
+  const box = (await block(page, "Film").boundingBox())!;
+  expect(Math.round(box.height)).toBeGreaterThan(270);
+  await expect(sheet(page).locator("[data-now]")).toHaveText("00:30");
+});
+
 test("one answer after midnight records all of it", async ({ page }) => {
   await planBlocks(person.id, [{ ...film, day: YESTERDAY }]);
   await openToday(page, person, "00:50");
