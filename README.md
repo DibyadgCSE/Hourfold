@@ -63,6 +63,34 @@ edit one that has already run. When a change reaches `main`, the "Database"
 workflow applies it to the Supabase project in the repository secret
 `SUPABASE_DB_URL`.
 
+## Planning by voice
+
+A person says what they want to do, in Bangla or English, and checks the plan
+before it is added. The recording goes to the function in
+`supabase/functions/plan-by-voice`, which asks Google Gemini what was said.
+Hourfold keeps no recording and no text, only how often each person used it that
+day: 30 times at most.
+
+Until this is set up, nobody sees the microphone button. It needs:
+
+1. A Gemini key from https://aistudio.google.com/apikey, in a Google project
+   without billing, so that it can never cost anything.
+2. Two function secrets in Supabase, under Edge Functions, Secrets:
+   - `GEMINI_API_KEY`, the key.
+   - `VOICE_EMAILS`, the email addresses of the accounts that may use it, with
+     commas between them.
+3. A Supabase access token from https://supabase.com/dashboard/account/tokens, in
+   the repository secret `SUPABASE_ACCESS_TOKEN`. With it, the "Functions"
+   workflow puts the function online whenever it changes on `main`.
+
+`GEMINI_MODEL` is a third function secret, for when Google retires
+`gemini-3.5-flash-lite`.
+
+On Gemini's free plan, Google may use recordings to improve its products, people
+there may hear them, and it is not for people under 18 or for users in the
+European Economic Area, Switzerland or the United Kingdom. Read Google's terms
+again before adding anyone to `VOICE_EMAILS`.
+
 ## Backups
 
 The free Supabase plan makes no backups. Every Sunday the "Backup" workflow

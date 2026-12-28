@@ -113,7 +113,7 @@ export function useDayNow(): DayNow {
 
 // A week is loaded at a time, so moving between days is quick. Which day the
 // person's own week starts on does not matter for that.
-const weekOf = (day: Day) => startOfWeek(day, 1);
+export const weekOf = (day: Day) => startOfWeek(day, 1);
 
 /** Everything on one day. Loads it when it is not here yet. */
 export function useDay(day: Day) {

@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { at, block, openAdd, openToday, sheet, timer, TODAY } from "./day";
 import { addProjects, createPerson, planBlocks, signIn } from "./people";
+import { said, setUpVoice, voiceButton } from "./voice";
 
 async function checkScreen(page: Page, name: string) {
   await expect(page.locator("[aria-busy=true]")).toHaveCount(0);
@@ -97,6 +98,45 @@ test.describe("a day with recordings", () => {
     await page.goto("/projects");
     await expect(timer(page)).toBeVisible();
     await checkScreen(page, "the timer on another page");
+  });
+});
+
+test.describe("planning by voice", () => {
+  test.use({ timezoneId: "Asia/Dhaka" });
+
+  test("in every step", async ({ page }) => {
+    const person = await createPerson();
+    await planBlocks(person.id, [
+      { day: TODAY, name: "A class with a rather long name", plan_start: 960, plan_end: 1020 },
+    ]);
+    const voice = await setUpVoice(page, { agreed: false });
+    voice.answer("failed");
+    await openToday(page, person);
+    await expect(voiceButton(page)).toBeVisible();
+    await checkScreen(page, "today with voice");
+    await voiceButton(page).click();
+    await checkScreen(page, "before the first recording");
+    await page.getByRole("button", { name: "Start speaking" }).click();
+    await expect(page.getByText("Listening")).toBeVisible();
+    await checkScreen(page, "listening");
+    await page.getByRole("button", { name: "Done" }).click();
+    await expect(page.getByText("That did not work")).toBeVisible();
+    await checkScreen(page, "voice that failed");
+    voice.answer({
+      heard: "কাল ব্যাংকে ফোন করব, meeting at 4",
+      blocks: [
+        said("Averylongnamewithoutspaces".repeat(4), TODAY, "16:00", "17:00", { lengthGiven: false }),
+        said("ব্যাংকে ফোন", TODAY, null, null),
+      ],
+    });
+    await page.getByRole("button", { name: "Send again" }).click();
+    await expect(page.getByText("What time?")).toBeVisible();
+    await checkScreen(page, "what was understood");
+    await page.getByRole("button", { name: /^Change Avery/ }).click();
+    await page.getByLabel("What", { exact: true }).fill("");
+    await page.getByRole("button", { name: "Keep changes" }).click();
+    await expect(page.getByText("Give it a name.")).toBeVisible();
+    await checkScreen(page, "changing what was understood");
   });
 });
 

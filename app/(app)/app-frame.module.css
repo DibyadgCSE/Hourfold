@@ -71,6 +71,8 @@
 .side .addOnPc {
   flex: none;
   margin-top: auto;
+}
+.addOnPc > button {
   color: var(--blue);
 }
 .main {
@@ -130,12 +132,20 @@
     color: var(--blue);
     font-weight: 600;
   }
-  .tabs .add {
+  .tabs .add,
+  .tabs .voice {
     flex: none;
     width: 48px;
     height: 48px;
     margin: 0 16px;
     padding: 0;
     border-radius: var(--radius-lg);
+  }
+  .tabs .voice {
+    margin: 0 0 0 8px;
+    color: var(--blue);
+  }
+  .tabs .voice + .add {
+    margin: 0 4px 0 10px;
   }
 }
