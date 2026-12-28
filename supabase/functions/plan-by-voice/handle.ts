@@ -6,12 +6,8 @@ const LARGEST = 2_500_000;
 const AUDIO = ["audio/webm", "audio/wav"];
 
 export type Setting = {
-  /** The email address of the signed-in person who asks. */
-  email: string | undefined;
   apiKey: string | undefined;
   model: string | undefined;
-  /** Who may plan by voice: email addresses with commas between them. */
-  allowed: string | undefined;
   /** Counts this request. False when the person has none left today. */
   countUse: () => Promise<boolean>;
   fetch: typeof globalThis.fetch;
@@ -29,14 +25,12 @@ function toBase64(bytes: Uint8Array) {
   return btoa(binary);
 }
 
-/** GET says whether this person may plan by voice. POST does it. */
+/** GET says whether planning by voice is set up. POST does it. */
 export async function handle(request: Request, setting: Setting) {
-  const { apiKey, email } = setting;
-  const list = (setting.allowed ?? "").split(",").map((one) => one.trim().toLowerCase());
-  const isAllowed = Boolean(apiKey && email && list.includes(email.toLowerCase()));
-  if (request.method === "GET") return Response.json({ allowed: isAllowed });
+  const { apiKey } = setting;
+  if (request.method === "GET") return Response.json({ allowed: Boolean(apiKey) });
   if (request.method !== "POST") return refuse("failed", 405);
-  if (!isAllowed) return refuse("not-allowed", 403);
+  if (!apiKey) return refuse("not-allowed", 403);
 
   if (Number(request.headers.get("content-length")) > LARGEST + 10_000) {
     return refuse("too-long", 413);
@@ -72,7 +66,7 @@ export async function handle(request: Request, setting: Setting) {
     { type, base64: toBase64(new Uint8Array(await audio.arrayBuffer())) },
     { day, minute },
     {
-      apiKey: apiKey!,
+      apiKey,
       model: setting.model || "gemini-3.5-flash-lite",
       fetch: setting.fetch,
     },

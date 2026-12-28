@@ -26,10 +26,9 @@ function recall(key: string) {
 }
 
 const allowedKey = (userId: string) => `hourfold-voice-${userId}`;
-const agreedKey = (userId: string) => `hourfold-voice-agreed-${userId}`;
 
 /**
- * Whether this person can plan by voice. The answer of last time counts until
+ * Whether planning by voice is set up. The answer of last time counts until
  * the new one is in, so the button does not jump in after every start.
  */
 export function useVoiceAllowed(userId: string) {
@@ -50,10 +49,6 @@ export function useVoiceAllowed(userId: string) {
   }, [userId]);
   return allowed;
 }
-
-/** Whether they were told on this device that Google gets the recording. */
-export const hasAgreedToVoice = (userId: string) => recall(agreedKey(userId)) === "yes";
-export const agreeToVoice = (userId: string) => remember(agreedKey(userId), "yes");
 
 export type VoiceAnswer =
   | { reply: VoiceReply; problem: null }

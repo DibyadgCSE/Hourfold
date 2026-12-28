@@ -15,7 +15,7 @@ export type HeardBlock = {
 export type VoiceReply = { heard: string; blocks: HeardBlock[] };
 
 export type VoiceProblem =
-  /** Voice is not switched on for this account. */
+  /** Voice is not set up on the server. */
   | "not-allowed"
   | "too-long"
   /** This person's own limit for today. */

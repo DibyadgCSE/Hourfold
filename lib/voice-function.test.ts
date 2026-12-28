@@ -20,10 +20,8 @@ const answered = (answer: unknown, status = 200) =>
   );
 
 const setting = (change: Partial<Setting> = {}): Setting => ({
-  email: "ana@example.com",
   apiKey: "secret",
   model: undefined,
-  allowed: "ben@example.com, Ana@example.com",
   countUse: async () => true,
   fetch: answered({ heard: "কাল বই পড়ব", blocks: [reading] }),
   ...change,
@@ -47,11 +45,9 @@ const result = async (request: Request, change?: Partial<Setting>) => {
 };
 
 describe("planning by voice", () => {
-  it("says who may use it", async () => {
+  it("says whether it is set up", async () => {
     const ask = () => new Request("https://example.com");
     expect(await result(ask())).toEqual([200, { allowed: true }]);
-    expect(await result(ask(), { email: "eve@example.com" })).toEqual([200, { allowed: false }]);
-    expect(await result(ask(), { email: undefined, allowed: "" })).toEqual([200, { allowed: false }]);
     expect(await result(ask(), { apiKey: undefined })).toEqual([200, { allowed: false }]);
   });
 
@@ -79,7 +75,7 @@ describe("planning by voice", () => {
     const countUse = vi.fn(async () => false);
     const big = new Blob([new Uint8Array(2_600_000)], { type: "audio/wav" });
     for (const [change, more, wanted] of [
-      [{}, { email: "eve@example.com" }, [403, { problem: "not-allowed" }]],
+      [{}, { apiKey: undefined }, [403, { problem: "not-allowed" }]],
       [{ audio: big }, {}, [413, { problem: "too-long" }]],
       [{ audio: new Blob(["x"], { type: "text/html" }) }, {}, [400, { problem: "failed" }]],
       [{ audio: "words" }, {}, [400, { problem: "failed" }]],

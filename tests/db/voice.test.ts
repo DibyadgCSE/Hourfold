@@ -24,8 +24,8 @@ const use = async (who: string | null) =>
   (await runAs(db, who, "select public.count_voice_use() as counted")).rows[0].counted;
 
 describe("count_voice_use", () => {
-  it("allows 30 a day, for each person apart", async () => {
-    for (let i = 0; i < 30; i += 1) expect(await use(ana)).toBe(true);
+  it("allows 20 a day, for each person apart", async () => {
+    for (let i = 0; i < 20; i += 1) expect(await use(ana)).toBe(true);
     expect(await use(ana)).toBe(false);
     expect(await use(ana)).toBe(false);
     expect(await use(ben)).toBe(true);
@@ -33,7 +33,7 @@ describe("count_voice_use", () => {
 
   it("starts again the next day, and forgets the day before", async () => {
     await db.query(
-      "insert into upkeep.voice_uses values ($1, (now() at time zone 'utc')::date - 1, 30)",
+      "insert into upkeep.voice_uses values ($1, (now() at time zone 'utc')::date - 1, 20)",
       [ana],
     );
     expect(await use(ana)).toBe(true);

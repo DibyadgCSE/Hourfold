@@ -11,7 +11,7 @@ test.beforeEach(async () => {
 });
 
 test("someone speaks, checks the plan and adds it", async ({ page }) => {
-  const voice = await setUpVoice(page, { agreed: false });
+  const voice = await setUpVoice(page);
   voice.answer({
     heard: "আজ সন্ধ্যা ছয়টায় জিম, then read from 8 to 9:30",
     blocks: [
@@ -22,10 +22,6 @@ test("someone speaks, checks the plan and adds it", async ({ page }) => {
   await openToday(page, person);
   await voiceButton(page).click();
 
-  // Nobody is recorded before they know where the recording goes.
-  const before = page.getByRole("dialog", { name: "Before you speak" });
-  await expect(before.getByText("Google may use it to improve its products")).toBeVisible();
-  await before.getByRole("button", { name: "Start speaking" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Listening" })).toBeVisible();
   await page.getByRole("button", { name: "Done" }).click();
 
@@ -52,10 +48,6 @@ test("someone speaks, checks the plan and adds it", async ({ page }) => {
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(page.getByText("2 blocks removed again")).toBeVisible();
   expect(await savedBlocks(person.id)).toEqual([]);
-
-  // Asked only once.
-  await voiceButton(page).click();
-  await expect(page.getByRole("dialog", { name: "Plan by voice" })).toBeVisible();
 });
 
 test("a taken time can be moved, and a missing one is asked for", async ({ page }) => {
@@ -168,7 +160,7 @@ test("closing the window lets go of the microphone", async ({ page }) => {
   expect(voice.asked).toHaveLength(0);
 });
 
-test("only people who may use it see the button", async ({ page }) => {
+test("without a key on the server there is no button", async ({ page }) => {
   await setUpVoice(page, { allowed: false });
   const answered = page.waitForResponse("**/functions/v1/plan-by-voice");
   await openToday(page, person);
