@@ -9,7 +9,8 @@ import { now } from "@/lib/clock";
 import { dayOf, isDay } from "@/lib/dates";
 import { usePersonData } from "@/lib/person-data";
 import { choseToLeave, useSession } from "@/lib/session";
-import { AppDataProvider } from "./app-data";
+import { useVoiceAllowed } from "@/lib/voice";
+import { AppDataProvider, useAppData } from "./app-data";
 import styles from "./app-frame.module.css";
 import { DayStoreProvider, useRunning } from "./day-store";
 import { DialogsProvider, useDialogs } from "./dialogs";
@@ -79,6 +80,7 @@ function OpenFrame({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const openDialog = useDialogs();
   const isRecording = useRunning() !== null;
+  const canUseVoice = useVoiceAllowed(useAppData().user.id);
 
   /** Adds to the day on the screen, or to today from any other page. */
   function add() {
@@ -89,6 +91,7 @@ function OpenFrame({ children }: { children: React.ReactNode }) {
   return (
     <Frame
       onAdd={add}
+      onVoice={canUseVoice ? () => openDialog({ kind: "voice" }) : undefined}
       isRecording={isRecording}
       // Today has its own, larger one.
       panel={path !== "/today" && <RecordingPanel />}
@@ -102,12 +105,15 @@ function OpenFrame({ children }: { children: React.ReactNode }) {
 
 function Frame({
   onAdd,
+  onVoice,
   isRecording = false,
   panel,
   bar,
   children,
 }: {
   onAdd?: () => void;
+  /** Only for people who can plan by voice. */
+  onVoice?: () => void;
   isRecording?: boolean;
   panel?: React.ReactNode;
   bar?: React.ReactNode;
@@ -142,16 +148,29 @@ function Frame({
         </nav>
         {panel}
         {/* Here and not on the page, so it stays in reach however far you scroll. */}
-        <button
-          type="button"
-          className={`hf-btn hf-btn-icon ${styles.addOnPc}`}
-          aria-label="Add block"
-          title="Add block"
-          disabled={!onAdd}
-          onClick={onAdd}
-        >
-          <Icon name="plus" />
-        </button>
+        <div className={`hf-row ${styles.addOnPc}`}>
+          <button
+            type="button"
+            className="hf-btn hf-btn-icon"
+            aria-label="Add block"
+            title="Add block"
+            disabled={!onAdd}
+            onClick={onAdd}
+          >
+            <Icon name="plus" />
+          </button>
+          {onVoice && (
+            <button
+              type="button"
+              className="hf-btn hf-btn-icon"
+              aria-label="Plan by voice"
+              title="Plan by voice"
+              onClick={onVoice}
+            >
+              <Icon name="mic" />
+            </button>
+          )}
+        </div>
       </header>
       <main id="content" tabIndex={-1} className={styles.main}>
         {children}
@@ -164,6 +183,16 @@ function Frame({
             {label}
           </Link>
         ))}
+        {onVoice && (
+          <button
+            type="button"
+            className={`hf-btn ${styles.voice}`}
+            aria-label="Plan by voice"
+            onClick={onVoice}
+          >
+            <Icon name="mic" size={22} />
+          </button>
+        )}
         <button
           type="button"
           className={`hf-btn hf-btn-main ${styles.add}`}

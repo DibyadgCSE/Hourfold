@@ -8,11 +8,13 @@ import { BlockDialog } from "./block-dialog";
 import { useDayStore } from "./day-store";
 import { EndedDialog } from "./ended-dialog";
 import { GapDialog } from "./gap-dialog";
+import { VoiceDialog } from "./voice-dialog";
 
 type Open =
   | { kind: "add"; day: Day; mode?: AddMode; taskId?: string }
   | { kind: "block"; blockId: string }
   | { kind: "gap"; day: Day; time: Span }
+  | { kind: "voice" }
   /** Asks when a timer from an earlier day really ended, then goes on. */
   | { kind: "ended"; then?: () => void };
 
@@ -42,6 +44,8 @@ export function DialogsProvider({ children }: { children: React.ReactNode }) {
     dialog = <GapDialog key={open.key} day={open.day} time={open.time} onClose={close} />;
   } else if (open?.kind === "ended") {
     dialog = <EndedDialog key={open.key} then={open.then} onClose={close} />;
+  } else if (open?.kind === "voice") {
+    dialog = <VoiceDialog key={open.key} onClose={close} />;
   }
   return (
     <DialogsContext.Provider value={show}>
