@@ -20,16 +20,10 @@ export const said = (
  * Stands in for the microphone and for Gemini, so that nothing leaves this
  * computer. Call it before signing in.
  */
-export async function setUpVoice(page: Page, { allowed = true, agreed = true } = {}) {
-  await page.addInitScript((agreed) => {
+export async function setUpVoice(page: Page, { allowed = true } = {}) {
+  await page.addInitScript(() => {
     const fake = { sound: "sound", refusal: "", released: 0 };
     Object.assign(window, { fake });
-    const getItem = Storage.prototype.getItem;
-    if (agreed) {
-      Storage.prototype.getItem = function (key) {
-        return key.startsWith("hourfold-voice-agreed") ? "yes" : getItem.call(this, key);
-      };
-    }
     Object.defineProperty(navigator, "mediaDevices", {
       value: {
         async getUserMedia() {
@@ -65,7 +59,7 @@ export async function setUpVoice(page: Page, { allowed = true, agreed = true } =
       }
     }
     Object.assign(window, { MediaRecorder: FakeRecorder });
-  }, agreed);
+  });
 
   const asked: string[] = [];
   let answer: Answer = "failed";

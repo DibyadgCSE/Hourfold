@@ -52,6 +52,8 @@ export async function setClock(page: Page, time: string, day = TODAY) {
   await expect.poll(() => server.asked.size).toBe(0);
   const now = new Date(at(time, day));
   await page.clock.setFixedTime(now);
+  // One from just before may still be on its way here.
+  await page.waitForTimeout(200);
   server.time = now;
 }
 

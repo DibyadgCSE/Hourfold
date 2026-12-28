@@ -3,10 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Dialog } from "@/components/dialog";
 import { LONGEST_RECORDING, startRecorder, type Recorder } from "@/lib/recorder";
-import { agreeToVoice, askForPlans, hasAgreedToVoice } from "@/lib/voice";
+import { askForPlans } from "@/lib/voice";
 import { draftFrom, type Draft } from "@/lib/voice-plan";
 import type { VoiceProblem } from "@/supabase/functions/plan-by-voice/reply";
-import { useAppData } from "./app-data";
 import { useDayNow } from "./day-store";
 import { useDialogs } from "./dialogs";
 import { Heard, VoiceCheck } from "./voice-check";
@@ -71,11 +70,11 @@ const problems: Record<Problem, { title: string; words: string; next?: "speak" |
   },
   "daily-limit": {
     title: "No more voice today",
-    words: "You can plan by voice 30 times a day. Until tomorrow, you can type your plans.",
+    words: "You can plan by voice 20 times a day. Until tomorrow, you can type your plans.",
   },
   "not-allowed": {
     title: "Voice is not switched on",
-    words: "Your account cannot plan by voice yet. You can type your plan.",
+    words: "You can type your plan.",
   },
 };
 
@@ -87,7 +86,6 @@ function problemOf(error: unknown): Problem {
 }
 
 type Step =
-  | { at: "agree" }
   /** The browser may be asking whether Hourfold can listen. */
   | { at: "asking" }
   | { at: "listening" }
@@ -97,12 +95,9 @@ type Step =
 
 /** Turns what someone says into blocks. Nothing is saved before they agree. */
 export function VoiceDialog({ onClose }: { onClose: () => void }) {
-  const { user } = useAppData();
   const { today, minute } = useDayNow();
   const openDialog = useDialogs();
-  const [step, setStep] = useState<Step>(() =>
-    hasAgreedToVoice(user.id) ? { at: "asking" } : { at: "agree" },
-  );
+  const [step, setStep] = useState<Step>({ at: "asking" });
   const content = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const recorder = useRef<Recorder | null>(null);
@@ -170,7 +165,7 @@ export function VoiceDialog({ onClose }: { onClose: () => void }) {
   }
 
   useEffect(() => {
-    if (step.at === "asking") listen();
+    listen();
     return letGo;
     // Only when it opens. From then on, buttons start it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -184,39 +179,11 @@ export function VoiceDialog({ onClose }: { onClose: () => void }) {
   const problem = step.at === "problem" ? problems[step.problem] : null;
   const audio = step.at === "problem" ? step.audio : undefined;
   const title =
-    problem?.title ??
-    (step.at === "check"
-      ? "Is this right?"
-      : step.at === "agree"
-        ? "Before you speak"
-        : "Plan by voice");
+    problem?.title ?? (step.at === "check" ? "Is this right?" : "Plan by voice");
 
   return (
     <Dialog title={title} onClose={onClose}>
       <div ref={content} className={styles.content}>
-        {step.at === "agree" && (
-          <>
-            <p>
-              Say what you want to do and when, in Bangla or English. Google Gemini turns
-              your recording into a plan, and you check it before anything is added.
-            </p>
-            <p>
-              Hourfold does not keep the recording. Google may use it to improve its
-              products, and people there may hear it, so leave out anything private.
-            </p>
-            <button
-              type="button"
-              className="hf-btn hf-btn-main hf-btn-form"
-              onClick={() => {
-                agreeToVoice(user.id);
-                speak();
-              }}
-            >
-              Start speaking
-            </button>
-          </>
-        )}
-
         {(step.at === "asking" || step.at === "listening" || step.at === "thinking") && (
           <>
             {step.at !== "thinking" && (
@@ -233,20 +200,14 @@ export function VoiceDialog({ onClose }: { onClose: () => void }) {
               </div>
             </div>
             {step.at !== "thinking" && (
-              <>
-                <button
-                  type="button"
-                  className="hf-btn hf-btn-main hf-btn-form"
-                  disabled={step.at === "asking"}
-                  onClick={() => void finish()}
-                >
-                  Done
-                </button>
-                <p className="hf-small">
-                  Google Gemini turns your recording into a plan. Hourfold does not keep the
-                  recording.
-                </p>
-              </>
+              <button
+                type="button"
+                className="hf-btn hf-btn-main hf-btn-form"
+                disabled={step.at === "asking"}
+                onClick={() => void finish()}
+              >
+                Done
+              </button>
             )}
           </>
         )}

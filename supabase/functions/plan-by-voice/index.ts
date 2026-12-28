@@ -5,12 +5,10 @@ import { handle } from "./handle.ts";
 
 const server = {
   // Only lets signed-in people through, and answers the browser's own questions.
-  fetch: withSupabase({ auth: "user" }, (request, { supabase, userClaims }) =>
+  fetch: withSupabase({ auth: "user" }, (request, { supabase }) =>
     handle(request, {
-      email: userClaims?.email,
       apiKey: Deno.env.get("GEMINI_API_KEY"),
       model: Deno.env.get("GEMINI_MODEL"),
-      allowed: Deno.env.get("VOICE_EMAILS"),
       countUse: async () => {
         const { data, error } = await supabase.rpc("count_voice_use");
         if (error) throw error;

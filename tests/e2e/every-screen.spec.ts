@@ -109,14 +109,12 @@ test.describe("planning by voice", () => {
     await planBlocks(person.id, [
       { day: TODAY, name: "A class with a rather long name", plan_start: 960, plan_end: 1020 },
     ]);
-    const voice = await setUpVoice(page, { agreed: false });
+    const voice = await setUpVoice(page);
     voice.answer("failed");
     await openToday(page, person);
     await expect(voiceButton(page)).toBeVisible();
     await checkScreen(page, "today with voice");
     await voiceButton(page).click();
-    await checkScreen(page, "before the first recording");
-    await page.getByRole("button", { name: "Start speaking" }).click();
     await expect(page.getByText("Listening")).toBeVisible();
     await checkScreen(page, "listening");
     await page.getByRole("button", { name: "Done" }).click();
