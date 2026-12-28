@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Page, type Request } from "@playwright/test";
 import { signIn } from "./people";
 
 // The browser's clock stands still yesterday, at 14:20 unless a test moves it.
@@ -16,18 +16,43 @@ export const TOMORROW = dayAt(0);
 export const at = (time: string, day = TODAY) =>
   `${day}T${time.length === 5 ? `${time}:00` : time}+06:00`;
 
-/** Sets the clock of the browser, and of the server as far as it is asked. */
+const SERVER_TIME = "**/rpc/server_time";
+
+/** For each page, the server's time and the questions about it still open. */
+const servers = new WeakMap<Page, { time: Date | null; asked: Set<Request> }>();
+
+async function serverOf(page: Page) {
+  const known = servers.get(page);
+  if (known) return known;
+  const asked = new Set<Request>();
+  const server = { time: null as Date | null, asked };
+  servers.set(page, server);
+  page.on("requestfinished", (request) => asked.delete(request));
+  page.on("requestfailed", (request) => asked.delete(request));
+  await page.route(SERVER_TIME, (route) => {
+    if (route.request().method() === "OPTIONS") return route.continue();
+    if (!server.time) return route.abort();
+    asked.add(route.request());
+    return route.fulfill({
+      json: server.time.toISOString(),
+      headers: { "access-control-allow-origin": "*" },
+    });
+  });
+  return server;
+}
+
+/**
+ * Sets the clock of the browser, and of the server as far as it is asked. The app
+ * compares the two around each question, and a clock that jumps in between would
+ * look wrong to it. So this waits for open questions, and refuses new ones.
+ */
 export async function setClock(page: Page, time: string, day = TODAY) {
-  await page.clock.setFixedTime(new Date(at(time, day)));
-  await page.unroute("**/rpc/server_time");
-  await page.route("**/rpc/server_time", (route) =>
-    route.request().method() === "OPTIONS"
-      ? route.continue()
-      : route.fulfill({
-          json: new Date(at(time, day)).toISOString(),
-          headers: { "access-control-allow-origin": "*" },
-        }),
-  );
+  const server = await serverOf(page);
+  server.time = null;
+  await expect.poll(() => server.asked.size).toBe(0);
+  const now = new Date(at(time, day));
+  await page.clock.setFixedTime(now);
+  server.time = now;
 }
 
 export const isPhone = (page: Page) => page.viewportSize()!.width <= 820;
