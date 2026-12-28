@@ -39,17 +39,16 @@ export async function setUpVoice(page: Page, { allowed = true, agreed = true } =
           const { stream } = tone.connect(context.createMediaStreamDestination()) as
             MediaStreamAudioDestinationNode;
           tone.start();
-          for (const track of stream.getTracks()) {
-            const stop = track.stop.bind(track);
-            track.stop = () => {
-              fake.released += 1;
-              stop();
-            };
-          }
           return stream;
         },
       },
     });
+    // On the prototype, because a browser may hand out a track as a new object.
+    const stop = MediaStreamTrack.prototype.stop;
+    MediaStreamTrack.prototype.stop = function () {
+      fake.released += 1;
+      stop.call(this);
+    };
     class FakeRecorder {
       static isTypeSupported = () => true;
       state = "inactive";
